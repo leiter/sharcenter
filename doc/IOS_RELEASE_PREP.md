@@ -19,12 +19,16 @@ Share Extension embeds and passes `ValidateEmbeddedBinary`, and both bundles rep
 
 ## Blocked on a decision or an asset
 
-### 1. Bundle identifier — `cut.the.crap.iosApp`
-Scaffold leftover. It is what users see in URLs and what App Store Connect binds the app record to
-**permanently** — it cannot be changed after the first upload. Suggested: `cut.the.crap.sharecenter`.
+### 1. Bundle identifier — settled
+`cut.the.crap.sharecenter`, with the extension at `cut.the.crap.sharecenter.ShareExtension`. Set on
+both targets and verified in a built bundle. The old `cut.the.crap.iosApp` was a scaffold leftover.
 
-Changing it means updating, together: `PRODUCT_BUNDLE_IDENTIFIER` on both targets (the extension is
-`<app-id>.ShareExtension`), the App ID in the developer portal, and the provisioning profiles.
+**Still to do in the developer portal**, and it must match exactly — App Store Connect binds the
+identifier to the app record permanently, so this is the last moment it is free to change:
+
+- register both App IDs
+- enable the App Group (§4) on both
+- create/refresh the provisioning profiles against them
 
 ### 2. Production API URL
 `shared/src/iosMain/kotlin/cut/the/crap/MainViewController.kt` hardcodes
