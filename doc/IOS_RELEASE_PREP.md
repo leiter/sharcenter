@@ -127,3 +127,21 @@ Not release blockers by themselves, but they decide what the first build can hon
   campaign list.
 - **File picker** yields nothing; **backup/restore** and **WebView X-login** are capability-flagged
   off (`iosApp/README.md`).
+
+## Release build memory — fixed, and it is not the setting you would expect
+
+The Release Kotlin/Native framework link fails with `java.lang.OutOfMemoryError: Java heap space`
+during whole-program devirtualization. Debug links fine, so it only appears when building for
+release or archiving.
+
+`kotlin.native.jvmArgs` — the setting the playbook records from `jami-kmp` — has **no effect here**.
+On this toolchain (Kotlin 2.2.20) the Native compiler runs *inside the Gradle daemon* rather than a
+child process; `--info` shows no spawned compiler process for the flag to apply to. The real knob is
+`org.gradle.jvmargs`, now `-Xmx5g` (was `-Xmx2048m`).
+
+Verified: `:shared:linkReleaseFrameworkIosArm64` succeeds, in ~13 minutes.
+
+This machine has 8 GB of RAM, so a 5 GB daemon heap is close to the ceiling. Archiving from the
+Xcode GUI adds Xcode's own 2–3 GB on top. Run the link from the command line first — Gradle is
+incremental, so the archive then reuses it instead of redoing the expensive step under memory
+pressure.
