@@ -38,6 +38,15 @@
     <true/>
     <key>UILaunchScreen</key>
     <dict/>
+    <!-- Export compliance, declared once here so TestFlight stops asking on every upload.
+         false = the app uses only encryption exempt from the US export declaration: HTTPS/TLS
+         provided by the OS, and nothing else. This is accurate as of this build — the Ed25519
+         identity layer is Android/desktop-only (iOS has no CryptoProvider or IdentityKeyStore,
+         see doc/IDENTITY_SPEC.md §3.2), so no non-exempt cryptography ships in the iOS binary.
+         REVISIT WHEN IDENTITY LANDS ON iOS: custom signing keys may change this answer, and the
+         declaration is a legal one. -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>

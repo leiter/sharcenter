@@ -23,7 +23,25 @@ import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import platform.UIKit.UIViewController
 
-/** Dev API base URL for iOS. Change this to point at your job-queue server. */
+/**
+ * Dev API base URL for iOS.
+ *
+ * **This address is a dead relic, kept deliberately.** It points at a job-queue server on a private
+ * LAN that no longer answers; it is retained so the wiring stays intact and the seam is obvious
+ * when a real endpoint arrives. Nothing here reaches the public internet, and the failure mode is a
+ * connection timeout, not a leak.
+ *
+ * Two things keep it safe to carry into a release build, and both must hold if it is ever changed:
+ * - The address is in a private range (RFC 1918). The `NSAppTransportSecurity` exception in
+ *   `iosApp/iosApp/Info.plist` is `NSAllowsLocalNetworking`, which permits cleartext *only* to
+ *   loopback, `.local` and private ranges. It is not `NSAllowsArbitraryLoads`, which would open
+ *   cleartext to the whole internet and is an App Store review flag.
+ * - Because it is cleartext, it must never carry anything worth intercepting. It carries nothing
+ *   today: iOS sends requests unsigned (no identity layer) and there are no credentials in play.
+ *
+ * A real endpoint must be `https://`, at which point the ATS exception above should be deleted
+ * rather than widened. See doc/IOS_RELEASE_PREP.md §2.
+ */
 private const val DEV_API_BASE_URL = "http://192.168.1.100:8080"
 
 /** Origin of the action-campaign site (`/api/abu-safiya`) — a different host from the one above. */

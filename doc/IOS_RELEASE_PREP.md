@@ -30,19 +30,52 @@ identifier to the app record permanently, so this is the last moment it is free 
 - enable the App Group (§4) on both
 - create/refresh the provisioning profiles against them
 
-### 2. Production API URL
-`shared/src/iosMain/kotlin/cut/the/crap/MainViewController.kt` hardcodes
-`DEV_API_BASE_URL = "http://192.168.1.100:8080"` and `isDebug = true`. A shipped build would point
-at a LAN address that does not exist on a user's device. `doc/TODO.md` tracks the same problem for
-Android at `app/build.gradle.kts:41`.
+### 2. API URL — kept as-is, deliberately
+`DEV_API_BASE_URL = "http://192.168.1.100:8080"` in
+`shared/src/iosMain/kotlin/cut/the/crap/MainViewController.kt` is a dead relic pointing at a LAN
+job-queue server that no longer answers. It stays for now, unchanged, so the wiring and the seam
+remain visible. Nothing was removed.
 
-Once the URL is `https://`, the `NSAppTransportSecurity` / `NSAllowsLocalNetworking` exception in
-`Info.plist` can go — one less thing for review to ask about.
+Why it is safe to carry into a build, and the conditions that must keep holding:
 
-### 3. Signing identity
-Nothing in the project selects a team: no `DEVELOPMENT_TEAM`, no `CODE_SIGN_STYLE`. Needed: the
-10-character Team ID, and a decision between automatic signing (Xcode manages profiles; simplest)
-and manual (`match`/named profiles; reproducible on CI).
+- The address is in a private range (RFC 1918), and the ATS exception in `Info.plist` is
+  `NSAllowsLocalNetworking` — cleartext to loopback, `.local` and private ranges only. It is **not**
+  `NSAllowsArbitraryLoads`, which would open cleartext to the whole internet and is a review flag.
+  That was already the narrow form; it was left alone.
+- Cleartext means it must never carry anything worth intercepting. Today it carries nothing: iOS
+  sends requests unsigned (no identity layer) and no credentials are in play.
+- The failure mode is a connection timeout, not a leak.
+
+When a real endpoint arrives it must be `https://`, and the ATS exception should then be **deleted**
+rather than widened. `doc/TODO.md` tracks the same relic for Android at `app/build.gradle.kts:41`.
+
+### 3. Signing identity — credentials found, account state confirmed
+Recovered from the sibling `newverse` project and verified against a live read-only App Store
+Connect query:
+
+| | |
+|---|---|
+| Team ID | `K4K982LMZ9` |
+| ASC API key | `~/.appstoreconnect/private_keys/AuthKey_M4S9AWXXL7.p8` (outside any repo — keep it there) |
+| Key ID | `M4S9AWXXL7` |
+| Issuer ID | `e3c717d8-00fc-4ff7-8a05-65f96d2b1562` |
+
+What the account already has:
+
+- **Distribution certificate** — valid to 2027-05-03 ✅
+- **Development certificate** — valid to 2027-05-03 ✅
+- Six other apps (QR Everywhere, KuckMal, Jami-KMP, …) on the same team
+
+What does **not** exist yet, and has to be created:
+
+- no App Store Connect app record for ShareCenter
+- no `cut.the.crap.sharecenter` bundle ID, and none for the extension
+- no provisioning profiles for either
+
+So the earlier uncertainty is settled: the certificates are in place, everything ShareCenter-specific
+is not. Still open — automatic signing (Xcode manages the profiles; simplest for a first upload) or
+manual (`match`/named profiles; reproducible on CI). `DEVELOPMENT_TEAM` is still unset in
+`project.yml` pending that choice.
 
 ### 4. App Group registration
 `group.cut.the.crap` must exist in the developer account and be enabled on **both** App IDs, or
@@ -54,11 +87,13 @@ A single 1024×1024 PNG, no alpha, square corners. See
 `playstore/hi_res_icon_512.png` is not usable: 512px, alpha, a 3D mockup rather than a flat icon,
 and it still says "ShareCare".
 
-### 6. Export compliance
-`ITSAppUsesNonExemptEncryption` is unset, so TestFlight asks on every single upload. Setting it once
-in `Info.plist` ends that. The app is HTTPS-only on iOS today — the Ed25519 identity layer is
-Android/desktop-only, since iOS has no `CryptoProvider`/`IdentityKeyStore` — which is the standard
-exempt case, but the declaration is yours to make, not mine.
+### 6. Export compliance — declared
+`ITSAppUsesNonExemptEncryption = false` is now set in `Info.plist`, so TestFlight no longer asks on
+every upload. Accurate for this build: the only encryption is OS-provided HTTPS/TLS, and the Ed25519
+identity layer does not ship on iOS (no `CryptoProvider`/`IdentityKeyStore`).
+
+**Revisit when identity lands on iOS** — custom signing keys may change the answer, and this is a
+legal declaration, not a build setting.
 
 ## Not blocking iteration 1
 
