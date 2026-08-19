@@ -81,11 +81,23 @@ manual (`match`/named profiles; reproducible on CI). `DEVELOPMENT_TEAM` is still
 `group.cut.the.crap` must exist in the developer account and be enabled on **both** App IDs, or
 device builds fail to sign. The simulator is lenient, which is why this has not surfaced yet.
 
-### 5. App icon
-A single 1024×1024 PNG, no alpha, square corners. See
-`iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/README.md`. The existing
-`playstore/hi_res_icon_512.png` is not usable: 512px, alpha, a 3D mockup rather than a flat icon,
-and it still says "ShareCare".
+### 5. App icon — installed, artwork still needs replacing
+`playstore/1024x1024.jpeg` (added on `main` in `9cc4565`) is converted to PNG and wired into the
+asset catalog. Verified in a built bundle: Xcode derived both `AppIcon60x60@2x.png` and
+`AppIcon76x76@2x~ipad.png`, so iPhone and iPad are covered.
+
+Technically valid — 1024×1024, sRGB, no alpha. But two things should be fixed before submission
+(neither blocks a build or TestFlight):
+
+1. **It reads "ShareCare"**, the pre-rename name, while the app is ShareCenter everywhere else.
+   Review flags icon/metadata name mismatches.
+2. **It is a mockup, not an icon** — a rounded square floating on a black field with padding and a
+   reflection. iOS rounds the full 1024 square again, so the glyph lands small and inset inside a
+   dark border and the reflection shows as a smudge along the bottom. A real icon fills the square
+   edge to edge.
+
+Detail in `iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/README.md`. The same two problems apply
+to `playstore/hi_res_icon_512.png` in the Play Store listing.
 
 ### 6. Export compliance — declared
 `ITSAppUsesNonExemptEncryption = false` is now set in `Info.plist`, so TestFlight no longer asks on
