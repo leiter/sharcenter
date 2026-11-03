@@ -90,7 +90,7 @@ class CampaignScreensTest {
     private val campaign = Campaign(
         name = "abu-safiya",
         version = 1,
-        locateUrl = "https://cutthecrap.link/abu-safiya/locate",
+        locateUrl = "https://cutthecrap.link/abu-safiya",
         id = "abu-safiya",
         title = "Freiheit für Abu Safiya",
         description = "Ein Kinderarzt in Haft.",
@@ -217,7 +217,7 @@ class CampaignScreensTest {
         onNodeWithText("Find my country").performClick()
         waitForIdle()
 
-        assertEquals(listOf("https://cutthecrap.link/abu-safiya/locate"), urlOpener.opened)
+        assertEquals(listOf("https://cutthecrap.link/abu-safiya"), urlOpener.opened)
     }
 
     @Test
