@@ -258,4 +258,37 @@ class ActionRemindersViewModelTest {
         assertEquals("DE-2", row.nextPost?.id)
         assertEquals("Deutschland", row.country?.countryName)
     }
+
+    @Test
+    fun `rows put paused reminders last, oldest first within each group`() = runTest(testDispatcher) {
+        // createdAt is explicit: the repository orders by it, and currentTimeMillis() would give
+        // four inserts in the same millisecond no reliable order to sort stably on top of.
+        val pausedOld = repository.insert(stored().copy(enabled = false, createdAt = 1))
+        val activeOld = repository.insert(stored().copy(enabled = true, createdAt = 2))
+        val pausedNew = repository.insert(stored().copy(enabled = false, createdAt = 3))
+        val activeNew = repository.insert(stored().copy(enabled = true, createdAt = 4))
+
+        val model = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(activeOld, activeNew, pausedOld, pausedNew),
+            model.state.value.rows.map { it.reminder.id },
+        )
+    }
+
+    @Test
+    fun `pausing a reminder moves it to the bottom`() = runTest(testDispatcher) {
+        val first = repository.insert(stored().copy(createdAt = 1))
+        val second = repository.insert(stored().copy(createdAt = 2))
+
+        val model = viewModel()
+        advanceUntilIdle()
+        assertEquals(listOf(first, second), model.state.value.rows.map { it.reminder.id })
+
+        model.setEnabled(first, false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(second, first), model.state.value.rows.map { it.reminder.id })
+    }
 }

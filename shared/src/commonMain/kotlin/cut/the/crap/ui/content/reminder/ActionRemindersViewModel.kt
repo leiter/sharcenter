@@ -114,7 +114,10 @@ class ActionRemindersViewModel(
                     nextWindowStart = reminder.nextWindowStart(now, tz),
                     nextPost = reminder.nextPost(hidden),
                 )
-            },
+                // Paused reminders sink to the bottom: they are the ones that will not fire, so
+                // they are the least worth the user's attention. `sortedBy` is stable, so each
+                // group keeps the repository's oldest-first order. false sorts before true.
+            }.sortedBy { !it.reminder.enabled },
             campaign = load.campaign,
             campaignLoading = load.loading,
             campaignError = load.error,
