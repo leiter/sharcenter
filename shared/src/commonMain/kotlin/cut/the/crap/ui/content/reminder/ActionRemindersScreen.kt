@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -68,6 +69,8 @@ import cut.the.crap.data.domain.ActionReminder
 import cut.the.crap.data.domain.ReminderSchedule
 import cut.the.crap.data.rest.campaign.Campaign
 import cut.the.crap.data.rest.campaign.CampaignCountry
+import cut.the.crap.platform.Clipboard
+import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.rememberNotificationPermissionRequester
 import cut.the.crap.shared.resources.*
 import cut.the.crap.tools.formatMediumDateForLanguage
@@ -80,6 +83,7 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -97,6 +101,10 @@ fun ActionRemindersScreen(
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var creating by rememberSaveable { mutableStateOf(false) }
+    val clipboard: Clipboard = koinInject()
+    val notifier: Notifier = koinInject()
+    // Resolved in composition so the (non-composable) row callback can just use the String.
+    val postCopiedMessage = stringResource(Res.string.campaign_post_copied)
     val permissionRequester = rememberNotificationPermissionRequester {
         viewModel.refreshNotificationPermission()
     }
@@ -192,6 +200,12 @@ fun ActionRemindersScreen(
                         onEnabledChange = { viewModel.setEnabled(row.reminder.id, it) },
                         onSendNow = { viewModel.sendNow(row.reminder.id) },
                         onDelete = { viewModel.delete(row.reminder) },
+                        onCopy = {
+                            row.nextPost?.let {
+                                clipboard.copy(it.text)
+                                notifier.show(postCopiedMessage)
+                            }
+                        },
                     )
                 }
             }
@@ -250,6 +264,7 @@ private fun ReminderCard(
     onEnabledChange: (Boolean) -> Unit,
     onSendNow: () -> Unit,
     onDelete: () -> Unit,
+    onCopy: () -> Unit,
 ) {
     val reminder = row.reminder
     var menuOpen by remember { mutableStateOf(false) }
@@ -261,6 +276,14 @@ private fun ReminderCard(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
+                // The post is what the user actually needs in hand, so copying it is one tap, not
+                // a trip through the overflow menu. Nothing to copy while every post is hidden.
+                IconButton(onClick = onCopy, enabled = row.nextPost != null) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(Res.string.reminders_copy_cd),
+                    )
+                }
                 Switch(checked = reminder.enabled, onCheckedChange = onEnabledChange)
                 Box {
                     IconButton(onClick = { menuOpen = true }) {

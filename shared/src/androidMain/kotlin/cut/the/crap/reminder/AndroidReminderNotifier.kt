@@ -15,6 +15,7 @@ import cut.the.crap.platform.ReminderNotification
 import cut.the.crap.platform.ReminderNotifier
 import cut.the.crap.shared.R
 import cut.the.crap.shared.resources.Res
+import cut.the.crap.shared.resources.reminder_action_copy
 import cut.the.crap.shared.resources.reminder_action_post_facebook
 import cut.the.crap.shared.resources.reminder_action_post_x
 import cut.the.crap.shared.resources.reminder_channel_description
@@ -26,7 +27,10 @@ import org.jetbrains.compose.resources.getString
  * System notifications for action reminders (doc/ACTION_REMINDER_SPEC.md §2.3).
  *
  * The body tap opens the app on the reminder screen; the X / Facebook buttons go through
- * [ReminderActionActivity], which opens the prepared post and dismisses the notification.
+ * [ReminderActionActivity], which opens the prepared post and dismisses the notification. Every
+ * reminder also gets a "Copy text" button: whatever the user ends up posting with, having the post
+ * on the clipboard is always useful, and unlike the others it leaves the notification standing so
+ * they can still tap through to X or Facebook afterwards.
  * Notifications are tagged, so a reminder's id cannot collide with another feature's.
  */
 class AndroidReminderNotifier(private val context: Context) : ReminderNotifier {
@@ -69,6 +73,11 @@ class AndroidReminderNotifier(private val context: Context) : ReminderNotifier {
                 actionIntent(id, SLOT_FACEBOOK, url, ExternalApp.Facebook, copyText = notification.text),
             )
         }
+        builder.addAction(
+            0,
+            getString(Res.string.reminder_action_copy),
+            copyIntent(id, notification.text),
+        )
         try {
             manager.notify(NOTIFICATION_TAG, id, builder.build())
         } catch (e: SecurityException) {
@@ -128,6 +137,17 @@ class AndroidReminderNotifier(private val context: Context) : ReminderNotifier {
         return PendingIntent.getActivity(context, requestCode(reminderId, slot), intent, PENDING_FLAGS)
     }
 
+    /**
+     * Copy only: no URL and no reminder id, so [ReminderActionActivity] copies the text and leaves
+     * the notification in place for a follow-up tap on X or Facebook.
+     */
+    private fun copyIntent(reminderId: Int, text: String): PendingIntent {
+        val intent = Intent(context, ReminderActionActivity::class.java)
+            .putExtra(ReminderActionActivity.EXTRA_COPY_TEXT, text)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return PendingIntent.getActivity(context, requestCode(reminderId, SLOT_COPY), intent, PENDING_FLAGS)
+    }
+
     /** Distinct per reminder and button, so one reminder's intents never replace another's. */
     private fun requestCode(reminderId: Int, slot: Int) = reminderId * SLOT_COUNT + slot
 
@@ -145,6 +165,7 @@ class AndroidReminderNotifier(private val context: Context) : ReminderNotifier {
         private const val SLOT_BODY = 0
         private const val SLOT_X = 1
         private const val SLOT_FACEBOOK = 2
-        private const val SLOT_COUNT = 3
+        private const val SLOT_COPY = 3
+        private const val SLOT_COUNT = 4
     }
 }
