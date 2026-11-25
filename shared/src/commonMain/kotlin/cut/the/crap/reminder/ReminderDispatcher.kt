@@ -10,6 +10,7 @@ import cut.the.crap.intent.TwitterIntent
 import cut.the.crap.platform.ReminderNotification
 import cut.the.crap.platform.ReminderNotifier
 import kotlinx.datetime.TimeZone
+import kotlin.random.Random
 import kotlin.time.Instant
 
 /**
@@ -36,6 +37,7 @@ class ReminderDispatcher(
     private val notifier: ReminderNotifier,
     private val hiddenPostKeys: HiddenPostKeys,
     private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    private val random: Random = Random,
 ) {
 
     /**
@@ -70,10 +72,17 @@ class ReminderDispatcher(
         spendOnce: Boolean,
     ): Boolean {
         val visible = reminder.visiblePosts(hidden)
-        // Every post hidden: nothing worth showing. Rotation is left alone so un-hiding resumes it.
         if (visible.isEmpty()) return false
 
-        val position = reminder.nextPostIndex.mod(visible.size)
+        val lastIndex = reminder.nextPostIndex.mod(visible.size)
+        val position = if (visible.size <= 1) {
+            0
+        } else {
+            // Pick randomly, but skip the last-shown post to avoid immediate repeats.
+            var pick = random.nextInt(visible.size - 1)
+            if (pick >= lastIndex) pick++
+            pick
+        }
         val post = visible[position]
         notifier.show(
             ReminderNotification(
@@ -93,7 +102,7 @@ class ReminderDispatcher(
         val spent = spendOnce && reminder.schedule is ReminderSchedule.Once
         repository.recordFired(
             id = reminder.id,
-            nextPostIndex = (position + 1) % visible.size,
+            nextPostIndex = position,
             firedAt = now.toEpochMilliseconds(),
             enabled = reminder.enabled && !spent,
         )

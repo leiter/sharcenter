@@ -24,6 +24,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,7 +66,7 @@ class ReminderDispatcherTest {
         repository = ActionReminderRepositoryImpl(
             SqlDelightActionReminderDao(createDatabase(driver).actionReminderQueries, Dispatchers.IO),
         )
-        dispatcher = ReminderDispatcher(repository, notifier, { hidden }, { berlin })
+        dispatcher = ReminderDispatcher(repository, notifier, { hidden }, { berlin }, Random(42))
     }
 
     @After
@@ -89,15 +90,16 @@ class ReminderDispatcherTest {
     )
 
     @Test
-    fun dueReminderShowsItsNextPostAndAdvancesTheRotation() = runTest {
+    fun dueReminderShowsARandomPostAvoidingTheLastShown() = runTest {
         val id = repository.insert(reminder())
 
         assertEquals(1, dispatcher.dispatch(insideMondayWindow))
 
         val shown = notifier.shown.single()
         assertEquals(id, shown.reminderId)
-        assertEquals("DE-1", shown.postLabel)
-        assertEquals("first post", shown.text)
+        // nextPostIndex was 0 ("DE-1"), so the random pick avoids it and lands on "DE-2".
+        assertEquals("DE-2", shown.postLabel)
+        assertEquals("second post", shown.text)
         assertNotNull(shown.xUrl)
         assertNull(shown.facebookUrl)
 
@@ -108,12 +110,13 @@ class ReminderDispatcherTest {
     }
 
     @Test
-    fun rotationWrapsAround() = runTest {
+    fun randomPickNeverRepeatsTheLastShownPost() = runTest {
         val id = repository.insert(reminder(nextPostIndex = 1))
 
         dispatcher.dispatch(insideMondayWindow)
 
-        assertEquals("DE-2", notifier.shown.single().postLabel)
+        // Last shown was index 1 ("DE-2"), so the pick must be "DE-1".
+        assertEquals("DE-1", notifier.shown.single().postLabel)
         assertEquals(0, repository.getById(id)!!.nextPostIndex)
     }
 
