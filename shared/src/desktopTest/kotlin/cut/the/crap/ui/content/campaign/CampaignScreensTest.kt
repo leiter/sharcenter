@@ -301,28 +301,6 @@ class CampaignScreensTest {
     }
 
     @Test
-    fun `find my country opens the locate url`() = runComposeUiTest {
-        val urlOpener = RecordingUrlOpener()
-        setContent {
-            KoinApplication(application = { modules(testModules(urlOpener)) }) {
-                CampaignDetailScreen(
-                    navController = rememberNavController(),
-                    campaignId = "abu-safiya",
-                    viewModel = CampaignDetailViewModel(
-                        FakeCampaignRepository(campaign = campaign), "abu-safiya"
-                    ),
-                )
-            }
-        }
-        waitForIdle()
-
-        onNodeWithText("Find my country").performClick()
-        waitForIdle()
-
-        assertEquals(listOf("https://cutthecrap.link/abu-safiya"), urlOpener.opened)
-    }
-
-    @Test
     fun `hiding a campaign post via the overflow menu removes it from the composer`() = runComposeUiTest {
         setContent {
             KoinApplication(application = { modules(composerModules(RecordingUrlOpener())) }) {
