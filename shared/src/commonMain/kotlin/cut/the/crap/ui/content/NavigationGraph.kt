@@ -12,7 +12,7 @@ import cut.the.crap.reminder.ACTION_REMINDERS_ROUTE
 import cut.the.crap.ui.components.api.Action
 import cut.the.crap.ui.content.campaign.CampaignDetailScreen
 import cut.the.crap.ui.content.campaign.CampaignDetailViewModel
-import cut.the.crap.ui.content.campaign.CampaignListScreen
+import cut.the.crap.ui.content.campaign.CampaignTabsScreen
 import cut.the.crap.ui.content.campaign.CampaignPostComposerScreen
 import cut.the.crap.ui.content.links.LinkScreen
 import cut.the.crap.ui.content.links.LinksViewModel
@@ -87,8 +87,9 @@ fun NavigationGraph(
                 navController = navController
             )
         }
-        composable("campaign_list") {
-            CampaignListScreen(navController = navController)
+        // The Campaigns bottom-nav tab: one tab per campaign, each page loaded on first view.
+        composable(Screen.Campaigns.route) {
+            CampaignTabsScreen(navController = navController)
         }
         composable(
             "campaign_detail/{campaignId}",

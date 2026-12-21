@@ -50,6 +50,55 @@ internal fun List<CampaignCountry>.applyFilter(filter: CountryFilter) = when (fi
     CountryFilter.PARLIAMENT -> filter { it.hasParliamentAction }
 }
 
+/**
+ * Narrows the list to countries matching [query] — the way out of scrolling 60-odd rows to find
+ * one.
+ *
+ * Matches a country's own name (anywhere in it, so "oster" finds "Österreich") or its code as a
+ * prefix ("fr" → France). A blank query matches everything, so this composes with [applyFilter]
+ * without a special case at the call site.
+ *
+ * Deliberately *not* matching languages: a country code and a language code look identical, so
+ * "de" would answer Germany with every German-speaking country in tow. Narrowing by language is
+ * what the filter chips are for.
+ *
+ * Case and accents are both ignored, because the names are in each country's own language and
+ * nobody types "Κύπρος" or "Österreich" with the right diacritics on a phone keyboard. The folding
+ * is a plain character map rather than Unicode normalisation: `java.text.Normalizer` is JVM-only
+ * and this is commonMain. Scripts it does not cover (Greek, Cyrillic) still match on lowercase,
+ * which is all a reader typing in that script needs.
+ */
+internal fun List<CampaignCountry>.applySearch(query: String): List<CampaignCountry> {
+    val needle = query.foldForSearch()
+    if (needle.isEmpty()) return this
+    return filter { country ->
+        country.countryName.foldForSearch().contains(needle) ||
+            country.countryCode.foldForSearch().startsWith(needle)
+    }
+}
+
+/** Lowercase, trimmed, and with the Latin accents the campaign's country names actually use. */
+internal fun String.foldForSearch(): String = trim().lowercase().map { ACCENTS[it] ?: it }.joinToString("")
+
+private val ACCENTS: Map<Char, Char> = buildMap {
+    "àáâãäåā".forEach { put(it, 'a') }
+    "çć".forEach { put(it, 'c') }
+    "èéêëē".forEach { put(it, 'e') }
+    // Turkish dotless i included: "Türkiye" and "Kıbrıs" are both in the payload.
+    "ìíîïīı".forEach { put(it, 'i') }
+    "ñń".forEach { put(it, 'n') }
+    "òóôõöøō".forEach { put(it, 'o') }
+    "ùúûüū".forEach { put(it, 'u') }
+    "ýÿ".forEach { put(it, 'y') }
+    "šśş".forEach { put(it, 's') }
+    "žźż".forEach { put(it, 'z') }
+    "ğ".forEach { put(it, 'g') }
+    "ł".forEach { put(it, 'l') }
+    "ř".forEach { put(it, 'r') }
+    "ť".forEach { put(it, 't') }
+    "ď".forEach { put(it, 'd') }
+}
+
 internal fun List<CampaignCountry>.applySort(sort: CountrySort) = when (sort) {
     // The campaign's own registry order puts the primary countries first.
     CountrySort.REGISTRY -> this

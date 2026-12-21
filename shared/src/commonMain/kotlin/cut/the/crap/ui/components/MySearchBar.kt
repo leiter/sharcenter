@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import cut.the.crap.shared.resources.Res
+import cut.the.crap.shared.resources.search_cd_clear
+import cut.the.crap.shared.resources.search_cd_close
 import cut.the.crap.shared.resources.search_cd_search
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -71,10 +73,52 @@ fun RowScope.MySearchBar(
                 onExpandedChanged(true)
             }
         ) {
-            Icon(imageVector = Icons.Filled.Search,
-                contentDescription = null)
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = stringResource(Res.string.search_cd_search),
+            )
         }
     }
+}
+
+/**
+ * The open search field on its own, for a top app bar's **title** slot.
+ *
+ * Not for the `actions` slot: an action that asks for all the width it can get — by `weight` or by
+ * `fillMaxWidth` — makes a `TopAppBar` measure itself at 252dp instead of 64dp, because a weighted
+ * child is measured with an unbounded height and a filled `TextField` answers with its maximum
+ * intrinsic height. The same field in the title slot stays at 64dp. So searching replaces the
+ * title, which is the usual pattern anyway, and the caller hides its other actions while it is
+ * open. [MySearchBar] keeps the old behaviour for the screens already built on it.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun SearchField(
+    query: String,
+    onQueryChanged: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    placeHolder: String? = null,
+    onQuerySubmit: (String) -> Unit = {},
+    shape: Shape = RoundedCornerShape(50),
+    handleBackButton: Boolean = true,
+) {
+    // Composed only while the search is open, so the handler needs no `enabled` of its own.
+    if (handleBackButton) {
+        BackHandler(enabled = true) {
+            onQueryChanged("")
+            onClose()
+        }
+    }
+    ExpandedSearchBar(
+        query = query,
+        placeHolderText = placeHolder,
+        shape = shape,
+        onQueryChanged = onQueryChanged,
+        onQuerySubmit = onQuerySubmit,
+        onClose = onClose,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -137,7 +181,9 @@ private fun ExpandedSearchBar(
             ) {
                 Icon(
                     imageVector = if (query.isEmpty()) Icons.Default.Close else Icons.Default.Clear,
-                    contentDescription = ""
+                    contentDescription = stringResource(
+                        if (query.isEmpty()) Res.string.search_cd_close else Res.string.search_cd_clear
+                    ),
                 )
             }
         },

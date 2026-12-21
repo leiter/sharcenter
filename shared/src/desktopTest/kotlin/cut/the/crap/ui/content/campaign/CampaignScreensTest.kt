@@ -1,5 +1,8 @@
 package cut.the.crap.ui.content.campaign
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -9,6 +12,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.compose.rememberNavController
 import cut.the.crap.data.preferences.CampaignHiddenPostsRepository
 import cut.the.crap.data.preferences.createPreferencesStore
@@ -33,6 +39,7 @@ import okio.Path.Companion.toPath
 import cut.the.crap.platform.ReminderScheduler
 import cut.the.crap.platform.UnsupportedReminderScheduler
 import org.koin.compose.KoinApplication
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import java.nio.file.Files
 import kotlin.test.Test
@@ -40,7 +47,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Renders the campaign list and detail screens.
+ * Renders the Campaigns tab and the campaign detail screen.
  *
  * What these hold down is the thing the original complaint was about: **taps go somewhere**. The
  * old country screen had no `onClick` at all, so it looked interactive and was not. Here a country
@@ -112,8 +119,80 @@ class CampaignScreensTest {
         ),
     )
 
+    /** Two countries, so a search can be shown to drop one of them. */
+    private val twoCountryCampaign = campaign.copy(
+        countries = campaign.countries + CampaignCountry(
+            countryCode = "at",
+            countryName = "Österreich",
+            flag = "🇦🇹",
+            defaultLanguage = "de",
+            languages = listOf("de"),
+            url = "https://cutthecrap.link/at/abu-safiya",
+            hasParliamentAction = false,
+            posts = listOf(CampaignPost("B", "de", "Text")),
+            contacts = emptyList(),
+        ),
+    )
+
     @Test
-    fun `the list shows a campaign and its badge`() = runComposeUiTest {
+    fun `the top bar search narrows the country list without scrolling to it`() = runComposeUiTest {
+        val repository = FakeCampaignRepository(
+            summaries = listOf(FakeCampaignRepository.summary("abu-safiya", "Freiheit für Abu Safiya")),
+        )
+        repository.campaign = twoCountryCampaign
+
+        setContent {
+            KoinApplication(application = { modules(tabsModules(repository)) }) { Tabs(repository) }
+        }
+        waitForIdle()
+
+        // Both countries are in the campaign; the chip's own count is how the list reports
+        // what it is showing.
+        onNodeWithText("All countries (2)").assertIsDisplayed()
+
+        // Collapsed to an icon until asked for, so it costs the bar no room.
+        onNodeWithContentDescription("Search").performClick()
+        waitForIdle()
+        onNodeWithText("Find a country").performTextInput("oster")
+        waitForIdle()
+
+        // Accent-blind: "oster" finds "Österreich", and Deutschland is gone — the whole point.
+        onNodeWithText("All countries (1)").assertIsDisplayed()
+
+        // Clearing the query brings it back rather than leaving a filtered list behind.
+        onNodeWithContentDescription("Clear search").performClick()
+        waitForIdle()
+        onNodeWithText("All countries (2)").assertIsDisplayed()
+    }
+
+    /**
+     * The pager's pages resolve their own [CampaignDetailViewModel] from Koin, which needs both a
+     * factory binding and a `ViewModelStoreOwner` in the composition — a bare desktop composition
+     * has neither (an Activity is one on Android, and the desktop app provides one at its root).
+     */
+    private fun tabsModules(repository: CampaignRepository, urlOpener: UrlOpener = RecordingUrlOpener()) = module {
+        single<Notifier> { FlowNotifier() }
+        single<ReminderScheduler> { UnsupportedReminderScheduler }
+        single { urlOpener }
+        single<CampaignRepository> { repository }
+        single<FileAccess> { NoOpFileAccess() }
+        single { AppConfig(apiBaseUrl = "https://example.test", campaignBaseUrl = "https://example.test") }
+        viewModel { (campaignId: String) -> CampaignDetailViewModel(get(), campaignId) }
+    }
+
+    @Composable
+    private fun Tabs(repository: CampaignRepository) {
+        val storeOwner = remember { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
+        CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
+            CampaignTabsScreen(
+                navController = rememberNavController(),
+                viewModel = CampaignListViewModel(repository),
+            )
+        }
+    }
+
+    @Test
+    fun `the campaigns tab shows one tab per campaign`() = runComposeUiTest {
         val repository = FakeCampaignRepository(
             summaries = listOf(
                 FakeCampaignRepository.summary(
@@ -123,30 +202,53 @@ class CampaignScreensTest {
             )
         )
 
+        repository.campaign = campaign
+
         setContent {
-            KoinApplication(application = { modules(testModules(RecordingUrlOpener())) }) {
-                CampaignListScreen(
-                    navController = rememberNavController(),
-                    viewModel = CampaignListViewModel(repository),
-                )
-            }
+            KoinApplication(application = { modules(tabsModules(repository)) }) { Tabs(repository) }
         }
         waitForIdle()
 
+        // The tab's label, and the page it selected on arrival — the campaign's own content, with
+        // no row to tap first.
+        onNodeWithTag(CAMPAIGN_TABS_ROW_TAG).assertIsDisplayed()
         onNodeWithText("Freiheit für Abu Safiya").assertIsDisplayed()
-        onNodeWithText("Included").assertIsDisplayed()
-        onNodeWithText("42 countries · 137 posts").assertIsDisplayed()
+        onNodeWithText("Ein Kinderarzt in Haft.").assertIsDisplayed()
+        // The payload behind the page, not just its label: the country list is further down the
+        // page than this window is tall, so it is asserted by the detail tests instead.
+        assertEquals(listOf("abu-safiya"), repository.requestedIds)
     }
 
     @Test
-    fun `an empty list says so instead of looking broken`() = runComposeUiTest {
+    fun `only the campaign on screen is loaded`() = runComposeUiTest {
+        val repository = FakeCampaignRepository(
+            summaries = listOf(
+                FakeCampaignRepository.summary("abu-safiya", "Freiheit für Abu Safiya"),
+                FakeCampaignRepository.summary("second", "Zweite Kampagne"),
+            )
+        )
+        repository.campaign = campaign
+
         setContent {
-            KoinApplication(application = { modules(testModules(RecordingUrlOpener())) }) {
-                CampaignListScreen(
-                    navController = rememberNavController(),
-                    viewModel = CampaignListViewModel(FakeCampaignRepository()),
-                )
-            }
+            KoinApplication(application = { modules(tabsModules(repository)) }) { Tabs(repository) }
+        }
+        waitForIdle()
+
+        // This is the "lazy" in lazy tab host: the second campaign has a tab, but its payload is
+        // not fetched until that tab is scrolled into view.
+        onNodeWithText("Zweite Kampagne").assertIsDisplayed()
+        assertEquals(listOf("abu-safiya"), repository.requestedIds)
+
+        onNodeWithText("Zweite Kampagne").performClick()
+        waitUntil { repository.requestedIds.size == 2 }
+        assertEquals(listOf("abu-safiya", "second"), repository.requestedIds)
+    }
+
+    @Test
+    fun `no campaigns says so instead of looking broken`() = runComposeUiTest {
+        val repository = FakeCampaignRepository()
+        setContent {
+            KoinApplication(application = { modules(tabsModules(repository)) }) { Tabs(repository) }
         }
         waitForIdle()
 
@@ -319,7 +421,7 @@ class CampaignScreensTest {
         onNodeWithText("Try again").assertDoesNotExist()
     }
 
-    // --- Step 3: create + join, from CampaignListScreen ------------------------
+    // --- Step 3: create + join, from the Campaigns tab -------------------------
 
     private class NoOpFileAccess : FileAccess {
         override suspend fun read(uri: PlatformUri): FileContents? = null
@@ -328,20 +430,12 @@ class CampaignScreensTest {
             kotlin.Result.success(Unit)
     }
 
-    private fun listModules(repository: CampaignRepository) = module {
-        single<Notifier> { FlowNotifier() }
-        single { RecordingUrlOpener() as UrlOpener }
-        single<CampaignRepository> { repository }
-        single<FileAccess> { NoOpFileAccess() }
-        single { AppConfig(apiBaseUrl = "https://example.test", campaignBaseUrl = "https://example.test") }
-    }
-
     @Test
     fun `the create FAB opens the paste-json dialog`() = runComposeUiTest {
         val repository = FakeCampaignRepository()
         setContent {
-            KoinApplication(application = { modules(listModules(repository)) }) {
-                CampaignListScreen(navController = rememberNavController(), viewModel = CampaignListViewModel(repository))
+            KoinApplication(application = { modules(tabsModules(repository)) }) {
+                Tabs(repository)
             }
         }
         waitForIdle()
@@ -353,13 +447,13 @@ class CampaignScreensTest {
     }
 
     @Test
-    fun `pasting a campaign and confirming terms creates it and refreshes the list`() = runComposeUiTest {
+    fun `pasting a campaign and confirming terms creates it and refreshes the tabs`() = runComposeUiTest {
         val repository = FakeCampaignRepository()
         repository.nextSummary = FakeCampaignRepository.summary("c1", title = "New campaign", role = "owner")
 
         setContent {
-            KoinApplication(application = { modules(listModules(repository)) }) {
-                CampaignListScreen(navController = rememberNavController(), viewModel = CampaignListViewModel(repository))
+            KoinApplication(application = { modules(tabsModules(repository)) }) {
+                Tabs(repository)
             }
         }
         waitForIdle()
@@ -380,13 +474,13 @@ class CampaignScreensTest {
     }
 
     @Test
-    fun `joining with a code redeems it and refreshes the list`() = runComposeUiTest {
+    fun `joining with a code redeems it and refreshes the tabs`() = runComposeUiTest {
         val repository = FakeCampaignRepository()
         repository.nextSummary = FakeCampaignRepository.summary("c1", title = "Joined campaign", role = "member")
 
         setContent {
-            KoinApplication(application = { modules(listModules(repository)) }) {
-                CampaignListScreen(navController = rememberNavController(), viewModel = CampaignListViewModel(repository))
+            KoinApplication(application = { modules(tabsModules(repository)) }) {
+                Tabs(repository)
             }
         }
         waitForIdle()
@@ -407,8 +501,8 @@ class CampaignScreensTest {
         val repository = FakeCampaignRepository().apply { failure = FakeCampaignRepository.notFound() }
 
         setContent {
-            KoinApplication(application = { modules(listModules(repository)) }) {
-                CampaignListScreen(navController = rememberNavController(), viewModel = CampaignListViewModel(repository))
+            KoinApplication(application = { modules(tabsModules(repository)) }) {
+                Tabs(repository)
             }
         }
         waitForIdle()

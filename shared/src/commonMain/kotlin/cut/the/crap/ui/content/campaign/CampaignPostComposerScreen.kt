@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -67,6 +68,8 @@ import cut.the.crap.reminder.ACTION_REMINDERS_ROUTE
 import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.action_back
 import cut.the.crap.shared.resources.campaign_composer_title
+import cut.the.crap.shared.resources.campaign_country_search_empty
+import cut.the.crap.shared.resources.campaign_country_search_hint
 import cut.the.crap.shared.resources.campaign_copy_post
 import cut.the.crap.shared.resources.campaign_create_posts_button
 import cut.the.crap.shared.resources.campaign_drafts_created
@@ -85,9 +88,11 @@ import cut.the.crap.shared.resources.context_menu_post_twitter
 import cut.the.crap.shared.resources.context_menu_share
 import cut.the.crap.shared.resources.facebook
 import cut.the.crap.shared.resources.reminders_open_cd
+import cut.the.crap.shared.resources.search_cd_search
 import cut.the.crap.shared.resources.share_chooser_title
 import cut.the.crap.shared.resources.x
 import cut.the.crap.ui.components.MenuItem
+import cut.the.crap.ui.components.SearchField
 import cut.the.crap.ui.components.MyPopupMenu
 import cut.the.crap.ui.components.api.CampaignPostAction
 import cut.the.crap.ui.content.Screen
@@ -123,6 +128,8 @@ fun CampaignPostComposerScreen(
 
     var filter by remember { mutableStateOf(CountryFilter.WITH_POSTS) }
     var sort by remember { mutableStateOf(CountrySort.REGISTRY) }
+    var countryQuery by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var variant by remember { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -134,8 +141,10 @@ fun CampaignPostComposerScreen(
     }
 
     val countries = campaign?.countries ?: emptyList()
-    val visibleCountries = remember(countries, filter, sort) {
-        countries.applyFilter(filter).applySort(sort)
+    // Search first, then the chips: their counts describe what they would leave *of the search*.
+    val searchedCountries = remember(countries, countryQuery) { countries.applySearch(countryQuery) }
+    val visibleCountries = remember(searchedCountries, filter, sort) {
+        searchedCountries.applyFilter(filter).applySort(sort)
     }
 
     // One draft per language of each selected country.
@@ -149,7 +158,20 @@ fun CampaignPostComposerScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(Res.string.campaign_composer_title)) },
+                // Searching replaces the title: a full-width field in the actions row
+                // measures the bar at 252dp instead of 64dp.
+                title = {
+                    if (searchExpanded) {
+                        SearchField(
+                            query = countryQuery,
+                            onQueryChanged = { countryQuery = it },
+                            onClose = { searchExpanded = false; countryQuery = "" },
+                            placeHolder = stringResource(Res.string.campaign_country_search_hint),
+                        )
+                    } else {
+                        Text(stringResource(Res.string.campaign_composer_title))
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
@@ -163,7 +185,9 @@ fun CampaignPostComposerScreen(
                     // at all where the platform cannot run them. Offered here too, not just on the
                     // detail screen one tap further in, because this is the screen a campaign
                     // actually opens onto.
-                    if (reminderScheduler.isSupported && campaignId == CampaignRepositoryImpl.BUNDLED_CAMPAIGN_ID) {
+                    if (reminderScheduler.isSupported && !searchExpanded &&
+                        campaignId == CampaignRepositoryImpl.BUNDLED_CAMPAIGN_ID
+                    ) {
                         IconButton(onClick = { navController.navigate(ACTION_REMINDERS_ROUTE) }) {
                             Icon(
                                 Icons.Filled.NotificationsActive,
@@ -176,7 +200,7 @@ fun CampaignPostComposerScreen(
                     // pages) that live on the detail screen, since this screen only renders
                     // posts — without it, a campaign with contacts but few/no posts reads as if
                     // there's nothing to do here beyond drafting.
-                    if (campaign != null) {
+                    if (campaign != null && !searchExpanded) {
                         val contactCount = campaign.countriesWithContacts.sumOf { it.contacts.size }
                         IconButton(onClick = { navController.navigate("campaign_detail/$campaignId") }) {
                             BadgedBox(
@@ -191,6 +215,16 @@ fun CampaignPostComposerScreen(
                                     contentDescription = stringResource(Res.string.campaign_view_details_cd)
                                 )
                             }
+                        }
+                    }
+
+                    // Finding one country among sixty, without scrolling to it.
+                    if (!searchExpanded) {
+                        IconButton(onClick = { searchExpanded = true }) {
+                            Icon(
+                                Icons.Filled.Search,
+                                contentDescription = stringResource(Res.string.search_cd_search),
+                            )
                         }
                     }
                 },
@@ -253,7 +287,7 @@ fun CampaignPostComposerScreen(
         }
 
         Column(Modifier.fillMaxSize().padding(padding)) {
-            CountryFilterChips(countries, filter) { filter = it }
+            CountryFilterChips(searchedCountries, filter) { filter = it }
             CountrySortChips(sort) { sort = it }
 
             // Variant picker — only worth showing when some country offers a choice.
@@ -262,6 +296,15 @@ fun CampaignPostComposerScreen(
             }
 
             Spacer(Modifier.size(4.dp))
+
+            if (visibleCountries.isEmpty() && countryQuery.isNotBlank()) {
+                Text(
+                    stringResource(Res.string.campaign_country_search_empty, countryQuery),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
 
             LazyColumn(Modifier.fillMaxSize()) {
                 items(visibleCountries, key = { it.countryCode }) { country ->

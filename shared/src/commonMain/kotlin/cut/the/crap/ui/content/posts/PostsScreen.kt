@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -66,7 +65,6 @@ import cut.the.crap.shared.resources.links_select_all_filtered
 import cut.the.crap.shared.resources.posts_cd_collapse_filters
 import cut.the.crap.shared.resources.posts_cd_create_item
 import cut.the.crap.shared.resources.posts_cd_expand_filters
-import cut.the.crap.shared.resources.posts_cd_load_campaign
 import cut.the.crap.shared.resources.posts_selection_count
 import cut.the.crap.shared.resources.posts_snackbar_cleared
 import androidx.compose.ui.unit.dp
@@ -330,13 +328,6 @@ fun PostsScreen(
                             showBadge = hasActiveFilters && !filterExpanded
                         )
 
-                        MyIconAction(
-                            iconPainter = rememberVectorPainter(
-                                Icons.Filled.Campaign
-                            ),
-                            onClick = { navController.navigate("campaign_list") },
-                            contentDescription = stringResource(Res.string.posts_cd_load_campaign)
-                        )
                     },
                     navigationIcon = {
 //                    FilledTonalIconButton(
