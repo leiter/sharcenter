@@ -134,7 +134,8 @@ fun CampaignTabsScreen(
                     // No back arrow: this is a top-level destination now, reached from the bottom
                     // bar, so there is nothing behind it to go back to.
                     // Searching replaces the title rather than squeezing in beside the
-                    // actions: a full-width field in the actions row measures the bar at 252dp.
+                    // actions: a title this wide plus a width-greedy action measures the bar at
+                    // 252dp instead of 64dp. See SearchField.
                     title = {
                         if (searchExpanded) {
                             SearchField(

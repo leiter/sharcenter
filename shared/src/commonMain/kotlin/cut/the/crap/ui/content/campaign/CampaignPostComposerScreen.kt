@@ -158,8 +158,8 @@ fun CampaignPostComposerScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                // Searching replaces the title: a full-width field in the actions row
-                // measures the bar at 252dp instead of 64dp.
+                // Searching replaces the title: a real title plus a width-greedy action
+                // measures the bar at 252dp instead of 64dp. See SearchField.
                 title = {
                     if (searchExpanded) {
                         SearchField(

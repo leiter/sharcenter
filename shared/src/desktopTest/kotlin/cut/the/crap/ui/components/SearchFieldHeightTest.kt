@@ -1,7 +1,6 @@
 package cut.the.crap.ui.components
 
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -13,22 +12,25 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * How tall a top app bar is while its search is open.
+ * How tall a top app bar is while a search field is open in it.
  *
  * The bug this pins was visible on a Pixel 7a: opening the country search on the Campaigns tab
  * grew the bar from 64dp to 252dp, leaving the field floating in a third of a screen of empty
- * space. The cause is not the field's own height — capping that changes nothing — but *where* it
- * sits: a `TopAppBar` action that asks for all the width it can get (by `weight` or by
- * `fillMaxWidth`) is measured with an unbounded height, and a filled `TextField` answers with its
- * maximum intrinsic height. The same field in the title slot measures 64dp.
+ * space.
  *
- * So [SearchField] is for the title slot, and these say what goes wrong if someone moves it back.
+ * It is not the field's own height — capping that changes nothing — and it is not the actions slot
+ * by itself. It is a **title and a width-greedy action together**: the title is measured first, an
+ * action with `weight` or `fillMaxWidth` gets what width is left, and a filled `TextField` in a
+ * narrow width answers with a tall maximum intrinsic height, which the bar adopts. The damage is
+ * proportional to how little width the title leaves, which is why `PostsScreen` and `LinksTopBar`
+ * are unaffected: both pass an empty title.
+ *
+ * So [SearchField] goes in the title slot, where the bar stays at 64dp.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class SearchFieldHeightTest {
@@ -47,6 +49,11 @@ class SearchFieldHeightTest {
             height = bounds.bottom.value - bounds.top.value
         }
         return height
+    }
+
+    /** One weighted field, the shape [MySearchBar] takes when it is open. */
+    private val greedyField: @Composable RowScope.() -> Unit = {
+        TextField(value = "", onValueChange = {}, singleLine = true, modifier = Modifier.weight(1f))
     }
 
     @Test
@@ -82,19 +89,20 @@ class SearchFieldHeightTest {
     }
 
     @Test
-    fun `a full-width field in the actions slot is what blew the bar up`() {
-        // Not a wish, a warning: this is the layout that shipped to the device at 252dp. If a
-        // future Compose makes this behave, this test fails and SearchField's docs can be relaxed.
-        val height = barHeight(
-            actions = {
-                TextField(
-                    value = "",
-                    onValueChange = {},
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-        )
-        assertTrue(height > 64f, "expected the actions-slot layout to still be oversized, was $height")
+    fun `an empty title is what keeps the Posts and Links bars honest`() {
+        // Both of those screens put MySearchBar in their actions and are fine, because neither
+        // shows a title. If someone gives one of them a title, this is the test that explains the
+        // sudden stretch.
+        assertEquals(64f, barHeight(title = { Text("") }, actions = greedyField))
+        assertEquals(64f, barHeight(title = {}, actions = greedyField))
+    }
+
+    @Test
+    fun `a real title beside a greedy action is what blew the bar up`() {
+        // Not a wish, a warning: this is the layout that shipped to the device. A short title
+        // still leaves enough width to measure normally; a long one does not.
+        assertEquals(64f, barHeight(title = { Text("Hi") }, actions = greedyField))
+        val oversized = barHeight(title = { Text("Campaigns") }, actions = greedyField)
+        assertTrue(oversized > 64f, "expected the titled layout to still be oversized, was $oversized")
     }
 }

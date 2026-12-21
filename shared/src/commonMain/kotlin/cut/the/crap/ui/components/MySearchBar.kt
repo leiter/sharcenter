@@ -84,12 +84,17 @@ fun RowScope.MySearchBar(
 /**
  * The open search field on its own, for a top app bar's **title** slot.
  *
- * Not for the `actions` slot: an action that asks for all the width it can get — by `weight` or by
- * `fillMaxWidth` — makes a `TopAppBar` measure itself at 252dp instead of 64dp, because a weighted
- * child is measured with an unbounded height and a filled `TextField` answers with its maximum
- * intrinsic height. The same field in the title slot stays at 64dp. So searching replaces the
- * title, which is the usual pattern anyway, and the caller hides its other actions while it is
- * open. [MySearchBar] keeps the old behaviour for the screens already built on it.
+ * Not for the `actions` slot *of a bar that shows a title*. The title is measured first, a
+ * width-greedy action (`weight` or `fillMaxWidth`) gets whatever width is left, and a filled
+ * `TextField` squeezed into a narrow width answers with a tall maximum intrinsic height — which
+ * the bar then takes as its own. Measured with one weighted `TextField`: no title or `Text("")`
+ * 64dp, `Text("Hi")` 64dp, `Text("Campaigns")` 252dp. So it is the combination that bites, and it
+ * bites in proportion to how little width the title leaves.
+ *
+ * That is why `PostsScreen` and `LinksTopBar` can keep using [MySearchBar] in their actions and
+ * look right: both pass `title = { Text("") }`. The campaign screens show a real title, so for
+ * them searching replaces it — the usual pattern anyway — and the caller hides its other actions
+ * while the field is open. In the title slot the bar stays at 64dp whatever the field does.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
