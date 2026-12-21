@@ -298,44 +298,38 @@ private fun Body(
 
         // "Find my country": the geolocating entry point. Parsed since the first version of the
         // payload, never once opened.
-        campaign.locateUrl?.takeIf { it.isNotBlank() }?.let { locateUrl ->
-            item {
-                OutlinedButton(
-                    onClick = { urlOpener.open(locateUrl) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(Res.string.campaign_detail_locate)) }
-            }
-        }
+//        campaign.locateUrl?.takeIf { it.isNotBlank() }?.let { locateUrl ->
+//            item {
+//                OutlinedButton(
+//                    onClick = { urlOpener.open(locateUrl) },
+//                    modifier = Modifier.fillMaxWidth(),
+//                ) { Text(stringResource(Res.string.campaign_detail_locate)) }
+//            }
+//        }
 
-        if (campaign.countriesWithPosts.isNotEmpty()) {
-            item {
-                LaneCard(
-                    title = stringResource(Res.string.campaign_detail_publish),
-                    body = stringResource(Res.string.campaign_detail_publish_desc),
-                    action = stringResource(Res.string.campaign_detail_publish),
-                    onAction = { navController.navigate("campaign_composer/$campaignId") },
-                )
-            }
-        }
+//        if (campaign.countriesWithPosts.isNotEmpty()) {
+//            item {
+//                LaneCard(
+//                    title = stringResource(Res.string.campaign_detail_publish),
+//                    body = stringResource(Res.string.campaign_detail_publish_desc),
+//                    action = stringResource(Res.string.campaign_detail_publish),
+//                    onAction = { navController.navigate("campaign_composer/$campaignId") },
+//                )
+//            }
+//        }
 
-        if (campaign.countriesWithContacts.isNotEmpty()) {
-            item {
-                LaneCard(
-                    title = stringResource(Res.string.campaign_detail_reach_out),
-                    body = stringResource(Res.string.campaign_detail_reach_out_desc),
-                    action = null,
-                    onAction = null,
-                )
-            }
-        }
+//        if (campaign.countriesWithContacts.isNotEmpty()) {
+//            item {
+//                LaneCard(
+//                    title = stringResource(Res.string.campaign_detail_reach_out),
+//                    body = stringResource(Res.string.campaign_detail_reach_out_desc),
+//                    action = null,
+//                    onAction = null,
+//                )
+//            }
+//        }
 
-        item {
-            Text(
-                stringResource(Res.string.campaign_detail_countries),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
+//
 
         // The filter and sort chips come over from the old country screen. Forty-two countries is
         // too many to scan, and "parliament action" as a filter finally selects for something the
