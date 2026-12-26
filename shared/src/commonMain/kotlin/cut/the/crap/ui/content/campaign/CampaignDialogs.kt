@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import cut.the.crap.identity.IdentityGate
 import cut.the.crap.data.rest.AppConfig
 import cut.the.crap.data.rest.Result
 import cut.the.crap.data.rest.campaign.CampaignRepository
@@ -60,6 +61,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -103,19 +105,19 @@ internal fun CampaignMessage(title: String, body: String?, onRetry: (() -> Unit)
  * regardless of what the pasted text already contains.
  */
 @Composable
-internal fun CreateCampaignDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
+internal fun CreateCampaignDialog(gate: IdentityGate, onDismiss: () -> Unit, onCreated: () -> Unit) {
     val repository: CampaignRepository = koinInject()
     val fileAccess: FileAccess = koinInject()
     val config: AppConfig = koinInject()
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val invalidJsonMessage = stringResource(Res.string.campaign_create_dialog_invalid_json)
-    val genericErrorMessage = stringResource(Res.string.campaign_create_dialog_error)
 
     var json by remember { mutableStateOf("") }
     var confirmedTerms by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<StringResource?>(null) }
 
     val filePicker = rememberFilePicker(mimeTypes = listOf("application/json", "text/plain")) { uris ->
         uris.firstOrNull()?.let { uri ->
@@ -130,7 +132,7 @@ internal fun CreateCampaignDialog(onDismiss: () -> Unit, onCreated: () -> Unit) 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = json,
-                    onValueChange = { json = it; error = null },
+                    onValueChange = { json = it; error = null; failure = null },
                     label = { Text(stringResource(Res.string.campaign_create_dialog_paste_label)) },
                     minLines = 6,
                     maxLines = 12,
@@ -156,6 +158,7 @@ internal fun CreateCampaignDialog(onDismiss: () -> Unit, onCreated: () -> Unit) 
                 }
                 if (submitting) CircularProgressIndicator()
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                failure?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -169,12 +172,14 @@ internal fun CreateCampaignDialog(onDismiss: () -> Unit, onCreated: () -> Unit) 
                     }
                     submitting = true
                     error = null
+                    failure = null
                     scope.launch {
-                        when (repository.create(patched)) {
+                        when (val result = gate.runSigned { repository.create(patched) }) {
                             is Result.Success -> onCreated()
                             is Result.Error -> {
                                 submitting = false
-                                error = genericErrorMessage
+                                failure = result.toCampaignActionFailure()
+                                    .message(invalidInput = Res.string.campaign_create_dialog_error)
                             }
                         }
                     }
@@ -197,13 +202,13 @@ private fun patchConfirmedTerms(rawJson: String, confirmedTerms: Boolean): Strin
 }
 
 @Composable
-internal fun JoinCampaignDialog(onDismiss: () -> Unit, onJoined: () -> Unit) {
+internal fun JoinCampaignDialog(gate: IdentityGate, onDismiss: () -> Unit, onJoined: () -> Unit) {
     val repository: CampaignRepository = koinInject()
     val scope = rememberCoroutineScope()
 
     var code by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<StringResource?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -212,18 +217,13 @@ internal fun JoinCampaignDialog(onDismiss: () -> Unit, onJoined: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { code = it; failed = false },
+                    onValueChange = { code = it; failure = null },
                     label = { Text(stringResource(Res.string.campaign_join_dialog_code_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (submitting) CircularProgressIndicator()
-                if (failed) {
-                    Text(
-                        stringResource(Res.string.campaign_join_dialog_error),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                failure?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -231,13 +231,14 @@ internal fun JoinCampaignDialog(onDismiss: () -> Unit, onJoined: () -> Unit) {
                 enabled = code.isNotBlank() && !submitting,
                 onClick = {
                     submitting = true
-                    failed = false
+                    failure = null
                     scope.launch {
-                        when (repository.join(code.trim())) {
+                        when (val result = gate.runSigned { repository.join(code.trim()) }) {
                             is Result.Success -> onJoined()
                             is Result.Error -> {
                                 submitting = false
-                                failed = true
+                                failure = result.toCampaignActionFailure()
+                                    .message(invalidInput = Res.string.campaign_join_dialog_error)
                             }
                         }
                     }

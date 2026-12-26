@@ -1,5 +1,6 @@
 package cut.the.crap.ui.content
 
+import cut.the.crap.ui.content.campaign.IDENTITY_ROUTE
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.navigation.NavHostController
@@ -82,7 +83,7 @@ fun NavigationGraph(
         }
         // Only reachable from Settings, which hides the entry where identityModule is not loaded
         // (iOS — see rememberIdentitySupported).
-        composable("identity") {
+        composable(IDENTITY_ROUTE) {
             IdentityScreen(
                 navController = navController
             )

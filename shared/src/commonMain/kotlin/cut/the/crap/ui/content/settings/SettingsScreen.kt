@@ -1,5 +1,6 @@
 package cut.the.crap.ui.content.settings
 
+import cut.the.crap.ui.content.campaign.IDENTITY_ROUTE
 import cut.the.crap.platform.rememberFilePicker
 
 import cut.the.crap.platform.LoginFlow
@@ -440,7 +441,7 @@ fun SettingsScreen(
                         icon = Icons.Default.Key,
                         title = stringResource(Res.string.settings_identity),
                         subtitle = stringResource(Res.string.settings_identity_desc),
-                        onClick = { navController.navigate("identity") }
+                        onClick = { navController.navigate(IDENTITY_ROUTE) }
                     )
                 }
             }

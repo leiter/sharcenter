@@ -293,6 +293,21 @@
     <string name="campaign_join_dialog_code_label">Invite code</string>
     <string name="campaign_join_dialog_submit">Join</string>
     <string name="campaign_join_dialog_error">That code didn't work — it may be wrong, expired, or already used up.</string>
+    <string name="campaign_action_error_identity">The server did not accept this device's campaign identity. Check it in Settings → Identity.</string>
+    <string name="campaign_action_error_rate_limited">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="campaign_action_error_network">Could not reach the server. Check your connection and try again.</string>
+    <string name="campaign_action_error_server">The server could not handle that. Try again later.</string>
+    <string name="identity_consent_title">Create a campaign identity?</string>
+    <string name="identity_consent_body">Creating or joining a campaign needs a campaign identity — a key created on this device. There is no account and no password.
+
+The server stores a random user ID, this device's public key and, if you enter one, a display name. Viewing campaigns does not need an identity.</string>
+    <string name="identity_consent_create">Create identity</string>
+    <string name="identity_consent_existing">I already have an identity</string>
+    <string name="identity_consent_privacy">Privacy policy</string>
+    <string name="identity_nudge_title">Save your recovery phrase</string>
+    <string name="identity_nudge_body">You own this campaign through the identity on this device. If you lose the device without the recovery phrase or an identity file, nobody can manage the campaign any more.</string>
+    <string name="identity_nudge_open">Open identity settings</string>
+    <string name="identity_nudge_later">Not now</string>
     <string name="campaign_manage_replace_items">Replace items…</string>
     <string name="campaign_manage_replace_items_error">Could not save the items. Check the JSON and try again.</string>
     <string name="campaign_manage_generate_invite">Generate invite</string>

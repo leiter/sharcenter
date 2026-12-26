@@ -26,6 +26,15 @@ import cut.the.crap.data.rest.campaign.CampaignCountry
 import cut.the.crap.data.rest.campaign.CampaignPost
 import cut.the.crap.data.rest.campaign.CampaignRepository
 import cut.the.crap.fake.FakeCampaignRepository
+import cut.the.crap.fake.FakeIdentityKeyStore
+import cut.the.crap.fake.FakeIdentityRepository
+import cut.the.crap.identity.IdentityGate
+import cut.the.crap.identity.IdentityManager
+import cut.the.crap.platform.JvmCryptoProvider
+import cut.the.crap.data.preferences.IdentityPreferencesRepository
+import cut.the.crap.data.rest.AppError
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import cut.the.crap.platform.Clipboard
 import cut.the.crap.platform.ExternalApp
 import cut.the.crap.platform.FileAccess
@@ -44,6 +53,7 @@ import org.koin.dsl.module
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -170,13 +180,37 @@ class CampaignScreensTest {
      * factory binding and a `ViewModelStoreOwner` in the composition — a bare desktop composition
      * has neither (an Activity is one on Android, and the desktop app provides one at its root).
      */
-    private fun tabsModules(repository: CampaignRepository, urlOpener: UrlOpener = RecordingUrlOpener()) = module {
+    /** A key already on the device, so create/join go straight to their dialogs. */
+    private fun keyStoreWithIdentity() = FakeIdentityKeyStore(ByteArray(32) { 7 })
+
+    private fun identityPreferences() = IdentityPreferencesRepository(
+        createPreferencesStore(
+            name = "identity_preferences_test",
+            path = "${Files.createTempDirectory("identity_preferences_test")}/identity.preferences_pb".toPath(),
+        ),
+    )
+
+    /**
+     * [keyStore] null = a platform without an identity layer (iOS today): no [IdentityGate] bound.
+     */
+    private fun tabsModules(
+        repository: CampaignRepository,
+        urlOpener: UrlOpener = RecordingUrlOpener(),
+        keyStore: FakeIdentityKeyStore? = keyStoreWithIdentity(),
+        identityRepository: FakeIdentityRepository = FakeIdentityRepository(),
+        preferences: IdentityPreferencesRepository = identityPreferences(),
+    ) = module {
         single<Notifier> { FlowNotifier() }
         single<ReminderScheduler> { UnsupportedReminderScheduler }
         single { urlOpener }
         single<CampaignRepository> { repository }
         single<FileAccess> { NoOpFileAccess() }
         single { AppConfig(apiBaseUrl = "https://example.test", campaignBaseUrl = "https://example.test") }
+        single { preferences }
+        if (keyStore != null) {
+            single { IdentityManager(keyStore, JvmCryptoProvider()) }
+            single { IdentityGate(get(), identityRepository) }
+        }
         viewModel { (campaignId: String) -> CampaignDetailViewModel(get(), campaignId) }
     }
 
@@ -494,5 +528,119 @@ class CampaignScreensTest {
         onNodeWithText("That code didn't work", substring = true).assertIsDisplayed()
         // Still open — a failed join must not silently vanish.
         onNodeWithText("Join a campaign").assertIsDisplayed()
+    }
+
+    // --- identity before create/join (doc/IDENTITY_IOS_PLAN.md T1–T4) -------------------------
+
+    @Test
+    fun `without an identity layer, create and join are not offered`() = runComposeUiTest {
+        val repository = FakeCampaignRepository()
+        setContent {
+            KoinApplication(application = { modules(tabsModules(repository, keyStore = null)) }) {
+                Tabs(repository)
+            }
+        }
+        waitForIdle()
+
+        onNodeWithContentDescription("Create a campaign").assertDoesNotExist()
+        onNodeWithContentDescription("Join with code").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a device without a key is asked before anything is registered`() = runComposeUiTest {
+        val repository = FakeCampaignRepository()
+        val keyStore = FakeIdentityKeyStore()
+        val identityRepository = FakeIdentityRepository()
+        setContent {
+            KoinApplication(
+                application = {
+                    modules(tabsModules(repository, keyStore = keyStore, identityRepository = identityRepository))
+                },
+            ) { Tabs(repository) }
+        }
+        waitForIdle()
+
+        onNodeWithContentDescription("Create a campaign").performClick()
+        waitForIdle()
+
+        onNodeWithText("Create a campaign identity?").assertIsDisplayed()
+        assertEquals(0, keyStore.stores, "nothing may be created before the user agrees")
+        assertTrue(identityRepository.calls.isEmpty())
+
+        onNodeWithText("Create identity").performClick()
+        waitForIdle()
+
+        assertEquals(1, keyStore.stores)
+        assertEquals(listOf("register"), identityRepository.calls)
+        onNodeWithText("Create campaign").assertIsDisplayed()
+    }
+
+    @Test
+    fun `cancelling the consent creates no key`() = runComposeUiTest {
+        val repository = FakeCampaignRepository()
+        val keyStore = FakeIdentityKeyStore()
+        setContent {
+            KoinApplication(application = { modules(tabsModules(repository, keyStore = keyStore)) }) {
+                Tabs(repository)
+            }
+        }
+        waitForIdle()
+
+        onNodeWithContentDescription("Join with code").performClick()
+        waitForIdle()
+        onNodeWithText("Cancel").performClick()
+        waitForIdle()
+
+        onNodeWithText("Create a campaign identity?").assertDoesNotExist()
+        onNodeWithText("Join a campaign").assertDoesNotExist()
+        assertEquals(0, keyStore.stores)
+    }
+
+    @Test
+    fun `a rejected signature says so instead of blaming the code`() = runComposeUiTest {
+        val repository = FakeCampaignRepository().apply {
+            failure = Result.Error(AppError.Client(401, "key_revoked"), retryable = false)
+        }
+        setContent {
+            KoinApplication(application = { modules(tabsModules(repository)) }) {
+                Tabs(repository)
+            }
+        }
+        waitForIdle()
+
+        onNodeWithContentDescription("Join with code").performClick()
+        waitForIdle()
+        onNodeWithText("Invite code").performTextInput("ABCD2345")
+        onNodeWithText("Join").performClick()
+        waitForIdle()
+
+        onNodeWithText("did not accept this device's campaign identity", substring = true).assertIsDisplayed()
+        onNodeWithText("That code didn't work", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the first campaign created asks to save the recovery phrase, once`() = runComposeUiTest {
+        val repository = FakeCampaignRepository()
+        val preferences = identityPreferences()
+        setContent {
+            KoinApplication(application = { modules(tabsModules(repository, preferences = preferences)) }) {
+                Tabs(repository)
+            }
+        }
+        waitForIdle()
+
+        onNodeWithContentDescription("Create a campaign").performClick()
+        waitForIdle()
+        onNodeWithText("Paste the campaign JSON").performTextInput("""{"title":"Mine","items":[]}""")
+        onNodeWithTag(CAMPAIGN_CREATE_TERMS_TAG).performClick()
+        onNodeWithText("Create").performClick()
+        waitForIdle()
+
+        onNodeWithText("Save your recovery phrase").assertIsDisplayed()
+        onNodeWithText("Not now").performClick()
+        waitForIdle()
+
+        onNodeWithText("Save your recovery phrase").assertDoesNotExist()
+        assertTrue(runBlocking { preferences.recoveryReminderDone.first() })
     }
 }

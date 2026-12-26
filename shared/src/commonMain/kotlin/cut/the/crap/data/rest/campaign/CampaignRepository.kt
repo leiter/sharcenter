@@ -180,8 +180,14 @@ class CampaignRepositoryImpl constructor(
                 Result.Error(AppError.Client(451, status.description), retryable = false)
             status.value >= 500 ->
                 Result.Error(AppError.SourceServer(Source.CAMPAIGN, status.value))
+            // The server's machine-readable `error` code (`unknown_key`, `key_revoked`, …) rather
+            // than the HTTP reason phrase: "Unauthorized" cannot tell an unregistered key from a
+            // revoked one, and the first is fixed by registering while the second is not.
             !status.isSuccess() ->
-                Result.Error(AppError.Client(status.value, status.description), retryable = false)
+                Result.Error(
+                    AppError.Client(status.value, response.errorCode() ?: status.description),
+                    retryable = false,
+                )
             else -> Result.Success(response)
         }
     } catch (e: SocketTimeoutException) {
@@ -197,6 +203,16 @@ class CampaignRepositoryImpl constructor(
         Result.Error(AppError.FetchFailed(Source.CAMPAIGN, e.message), e)
     }
 }
+
+/** The `error` field of the server's error body (`IDENTITY_SPEC.md` §5.7), or null if there is none. */
+private suspend fun HttpResponse.errorCode(): String? = try {
+    body<CampaignErrorDto>().error.takeIf { it.isNotEmpty() }
+} catch (e: Exception) {
+    null
+}
+
+@kotlinx.serialization.Serializable
+private data class CampaignErrorDto(val error: String = "", val detail: String? = null)
 
 private inline fun <T, R> Result<T>.map(transform: (T) -> R): Result<R> = when (this) {
     is Result.Success -> try {

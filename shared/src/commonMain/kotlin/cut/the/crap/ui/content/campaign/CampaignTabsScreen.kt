@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import cut.the.crap.data.preferences.IdentityPreferencesRepository
 import cut.the.crap.data.rest.campaign.CampaignRepositoryImpl
 import cut.the.crap.platform.ReminderScheduler
 import cut.the.crap.reminder.ACTION_REMINDERS_ROUTE
@@ -57,11 +58,18 @@ import cut.the.crap.shared.resources.search_cd_search
 import cut.the.crap.ui.components.BottomNavigationBar
 import cut.the.crap.ui.components.SearchField
 import cut.the.crap.ui.content.Screen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+
+/** The Settings → Identity destination (`NavigationGraph`). */
+const val IDENTITY_ROUTE = "identity"
+
+/** What a device without an identity wanted to do when the consent dialog interrupted it. */
+internal enum class CampaignAction { CREATE, JOIN }
 
 /** Exposed for `CampaignScreensTest`: the tab row has no text of its own to find it by. */
 const val CAMPAIGN_TABS_ROW_TAG = "campaign_tabs_row"
@@ -92,6 +100,25 @@ fun CampaignTabsScreen(
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
     var showJoin by remember { mutableStateOf(false) }
+    // Create and join need a signed request. Where no identity can exist (iOS until it has a key
+    // store), both are hidden rather than offered and doomed to a 401.
+    val gate = rememberIdentityGate()
+    val identityPreferences: IdentityPreferencesRepository = koinInject()
+    // The action waiting for the consent dialog: set when a device without a key taps create/join.
+    var awaitingConsent by remember { mutableStateOf<CampaignAction?>(null) }
+    var showRecoveryReminder by remember { mutableStateOf(false) }
+
+    val open: (CampaignAction) -> Unit = { action ->
+        when (action) {
+            CampaignAction.CREATE -> showCreate = true
+            CampaignAction.JOIN -> showJoin = true
+        }
+    }
+    val request: (CampaignAction) -> Unit = { action ->
+        gate?.let {
+            scope.launch { if (it.hasIdentity()) open(action) else awaitingConsent = action }
+        }
+    }
     // The country search, hoisted to the top bar so it is reachable without scrolling the page it
     // filters — the whole point of it. Shared by every tab: the field stays visible when you swipe
     // to another campaign, so the query it is showing is the query being applied.
@@ -110,16 +137,44 @@ fun CampaignTabsScreen(
         }
     }
 
-    if (showCreate) {
-        CreateCampaignDialog(
-            onDismiss = { showCreate = false },
-            onCreated = { showCreate = false; viewModel.refresh() },
-        )
+    if (gate != null) {
+        awaitingConsent?.let { action ->
+            IdentityConsentDialog(
+                gate = gate,
+                onDismiss = { awaitingConsent = null },
+                onReady = { awaitingConsent = null; open(action) },
+                onUseExisting = { awaitingConsent = null; navController.navigate(IDENTITY_ROUTE) },
+            )
+        }
+        if (showCreate) {
+            CreateCampaignDialog(
+                gate = gate,
+                onDismiss = { showCreate = false },
+                onCreated = {
+                    showCreate = false
+                    viewModel.refresh()
+                    // Owning a campaign is what makes the key worth saving (T4).
+                    scope.launch {
+                        if (!identityPreferences.recoveryReminderDone.first()) showRecoveryReminder = true
+                    }
+                },
+            )
+        }
+        if (showJoin) {
+            JoinCampaignDialog(
+                gate = gate,
+                onDismiss = { showJoin = false },
+                onJoined = { showJoin = false; viewModel.refresh() },
+            )
+        }
     }
-    if (showJoin) {
-        JoinCampaignDialog(
-            onDismiss = { showJoin = false },
-            onJoined = { showJoin = false; viewModel.refresh() },
+    if (showRecoveryReminder) {
+        RecoveryReminderDialog(
+            onOpenSettings = { showRecoveryReminder = false; navController.navigate(IDENTITY_ROUTE) },
+            onLater = {
+                showRecoveryReminder = false
+                scope.launch { identityPreferences.markRecoveryReminderDone() }
+            },
         )
     }
 
@@ -174,11 +229,13 @@ fun CampaignTabsScreen(
                                     )
                                 }
                             }
-                            IconButton(onClick = { showJoin = true }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Login,
-                                    contentDescription = stringResource(Res.string.campaign_join_dialog_cd),
-                                )
+                            if (gate != null) {
+                                IconButton(onClick = { request(CampaignAction.JOIN) }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Login,
+                                        contentDescription = stringResource(Res.string.campaign_join_dialog_cd),
+                                    )
+                                }
                             }
                             IconButton(onClick = viewModel::refresh) {
                                 Icon(
@@ -226,11 +283,13 @@ fun CampaignTabsScreen(
         },
         bottomBar = { BottomNavigationBar(navController = navController) },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showCreate = true }) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = stringResource(Res.string.campaign_create_dialog_cd),
-                )
+            if (gate != null) {
+                FloatingActionButton(onClick = { request(CampaignAction.CREATE) }) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(Res.string.campaign_create_dialog_cd),
+                    )
+                }
             }
         },
     ) { padding ->
