@@ -6,7 +6,7 @@ for uploading a Google Play **Store listing**. Text/branding: **ShareCenter**.
 
 | File | Size | Format | Play Store slot |
 |------|------|--------|-----------------|
-| `hi_res_icon_512.png` | 512×512 | 32-bit PNG | App icon (Hi-res icon) |
+| `hi_res_icon_512.png` | 512×512 | 24-bit PNG | App icon (Hi-res icon) — rendered by `icon/render_icon.swift`, see below |
 | `feature_graphic_1024x500.png` | 1024×500 | 24-bit PNG | Feature graphic |
 | `phone_screenshot_1.png` | 1080×1920 | 24-bit PNG | Phone screenshot (min 2) |
 | `phone_screenshot_2.png` | 1080×1920 | 24-bit PNG | Phone screenshot (min 2) |
@@ -42,3 +42,12 @@ gs -dQUIET -dBATCH -dNOPAUSE -sDEVICE=png16m  -g1080x1920 \
 `gen.py` reads the `icon*.rgb` raw pixel dumps and emits PostScript that
 inlines the icon (`colorimage`) and draws the text with ghostscript's
 built-in Helvetica-Bold.
+
+## App icon
+
+`hi_res_icon_512.png` is no longer derived from the launcher foreground (which still reads
+"ShareCare"). It comes from `icon/render_icon.swift`, the same source as the iOS app icon:
+
+```bash
+swift playstore/icon/render_icon.swift playstore/hi_res_icon_512.png 512
+```

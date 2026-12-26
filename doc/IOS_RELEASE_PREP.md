@@ -101,23 +101,15 @@ bumps edit `project.yml` (the `.xcodeproj` is generated and gitignored) and ever
 `group.cut.the.crap.sharecenter` must exist in the developer account and be enabled on **both** App IDs, or
 device builds fail to sign. The simulator is lenient, which is why this has not surfaced yet.
 
-### 5. App icon — installed, artwork still needs replacing
-`playstore/1024x1024.jpeg` (added on `main` in `9cc4565`) is converted to PNG and wired into the
-asset catalog. Verified in a built bundle: Xcode derived both `AppIcon60x60@2x.png` and
-`AppIcon76x76@2x~ipad.png`, so iPhone and iPad are covered.
+### 5. App icon — replaced
+The "ShareCare" mockup is gone. The icon is now rendered by `playstore/icon/render_icon.swift`
+(CoreGraphics, no dependencies): same chain-and-bookmark identity, no text, filling the square edge
+to edge so the system mask does the rounding. 1024×1024, sRGB, no alpha; `actool` compiles it and
+derives the iPhone and iPad sizes without warnings. The Play Store `hi_res_icon_512.png` is rendered
+from the same script. Build 2 on TestFlight still carries the old icon; the next upload fixes that.
 
-Technically valid — 1024×1024, sRGB, no alpha. But two things should be fixed before submission
-(neither blocks a build or TestFlight):
-
-1. **It reads "ShareCare"**, the pre-rename name, while the app is ShareCenter everywhere else.
-   Review flags icon/metadata name mismatches.
-2. **It is a mockup, not an icon** — a rounded square floating on a black field with padding and a
-   reflection. iOS rounds the full 1024 square again, so the glyph lands small and inset inside a
-   dark border and the reflection shows as a smudge along the bottom. A real icon fills the square
-   edge to edge.
-
-Detail in `iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/README.md`. The same two problems apply
-to `playstore/hi_res_icon_512.png` in the Play Store listing.
+Still on the old artwork: the Android launcher icons (`app/src/main/res/mipmap-*`, adaptive icon
+with a separate foreground) and the icon inside `playstore/feature_graphic_1024x500.png`.
 
 ### 6. Export compliance — declared
 `ITSAppUsesNonExemptEncryption = false` is now set in `Info.plist`, so TestFlight no longer asks on
