@@ -82,6 +82,7 @@ Capability questions (the 2025 questionnaire) — all **No**:
 | Unrestricted web access | No | No in-app browser. Links open in Safari. The X sign-in WebView is disabled on iOS (`IosLoginFlow.isSupported = false`). |
 | User-generated content | No | Users cannot publish anything to other users from the app. Campaigns are curated by the developer; creating/joining one is not available on iOS. |
 | Messaging or chat | No | None. |
+| Social media | No | No feed, profiles or contact between users. The app prepares posts; publishing happens in the target app. (Required by App Store Connect since late 2026; `socialMedia` in `age_rating.json`.) |
 | Advertising | No | None. |
 | Gambling, loot boxes, contests | No | None. |
 | Health or wellness topics | No | None. |
@@ -164,8 +165,9 @@ English-only app would mislead. Once those translations move into `composeResour
    dialogs open on iOS, but those routes need a signed request and iOS sends unsigned ones, so
    they should fail on the server. Hide them where `identityModule` is not loaded, as the Settings
    identity entry already is.
-4. **App Review phone number.** Not invented. Add it in App Store Connect, or create
-   `iosApp/fastlane/metadata/review_information/phone_number.txt`.
+4. ~~App Review phone number.~~ **Done 2026-12-26**, uploaded. It lives in
+   `iosApp/fastlane/metadata/review_information/phone_number.txt`, which is gitignored (public
+   repo); recreate it on another machine before running `deliver_metadata`.
 5. **Copyright holder.** "2026 Marco Leiter" matches the signing identity (an individual account).
    The privacy policy names the developer "Silent Force" — make them agree, or confirm the
    difference is intended.
