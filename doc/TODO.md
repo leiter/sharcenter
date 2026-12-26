@@ -34,7 +34,7 @@ desktop + Android runtime check that has not happened.
 
 ### iOS Share Extension — verification (code landed, commit `cc4afc6`)
 Needs a Mac/Xcode; the Kotlin side is compile-verified but the Swift/Xcode side is unbuilt off-macOS.
-- [ ] **Register `group.cut.the.crap` App Group in the Apple Developer account** for device builds
+- [ ] **Register `group.cut.the.crap.sharecenter` App Group in the Apple Developer account** for device builds
   (the simulator is lenient without it). Must match the entitlements on both targets and
   `APP_GROUP_ID` in `shared/src/iosMain/.../share/ShareInbox.kt`.
 - [ ] **Regenerate the Xcode project**: `cd iosApp && xcodegen generate`, then build both targets.

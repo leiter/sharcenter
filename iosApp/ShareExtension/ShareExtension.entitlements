@@ -6,7 +6,7 @@
          in the Apple Developer account is required for device builds (the simulator is lenient). -->
     <key>com.apple.security.application-groups</key>
     <array>
-        <string>group.cut.the.crap</string>
+        <string>group.cut.the.crap.sharecenter</string>
     </array>
 </dict>
 </plist>

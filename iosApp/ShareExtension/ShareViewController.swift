@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 /// `com.apple.security.application-groups` entitlement on both targets.
 class ShareViewController: UIViewController {
 
-    private let appGroupId = "group.cut.the.crap"
+    private let appGroupId = "group.cut.the.crap.sharecenter"
 
     override func viewDidLoad() {
         super.viewDidLoad()

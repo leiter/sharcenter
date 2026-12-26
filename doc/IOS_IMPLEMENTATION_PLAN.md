@@ -243,7 +243,7 @@ relocating the DB/prefs and running a heavy stack in the memory-limited extensio
 - **Wiring:** `iOSApp.swift` calls `ShareInboxKt.drainShareInbox()` on `scenePhase == .active`;
   `project.yml` gains the App Group entitlement on the app + the embedded `ShareExtension`
   `app-extension` target (regenerate with `xcodegen generate`).
-- **App Group id:** `group.cut.the.crap` (Kotlin `APP_GROUP_ID`, both `.entitlements`, Swift — all four match).
+- **App Group id:** `group.cut.the.crap.sharecenter` (Kotlin `APP_GROUP_ID`, both `.entitlements`, Swift — all four match).
 - **Trade-off:** a shared link is captured instantly but saved+enriched on next app foreground.
 - **Status:** Kotlin compile-verified; the Swift/Xcode side is **not** buildable off-macOS.
   **Prerequisites for device builds:** register the App Group in the Apple Developer account +

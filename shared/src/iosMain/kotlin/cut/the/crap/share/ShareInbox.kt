@@ -28,7 +28,7 @@ import platform.Foundation.NSURL
  * entitlement on BOTH the app and the Share Extension, and the `appGroupId` in the extension's
  * Swift. Change all four together or the extension's writes land somewhere the app can't read.
  */
-const val APP_GROUP_ID = "group.cut.the.crap"
+const val APP_GROUP_ID = "group.cut.the.crap.sharecenter"
 
 /** One captured share awaiting processing: [id] is the inbox file name, [url] its contents. */
 data class PendingShare(val id: String, val url: String)

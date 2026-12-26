@@ -6,7 +6,7 @@
          Must match ShareExtension.entitlements and APP_GROUP_ID in ShareInbox.kt. -->
     <key>com.apple.security.application-groups</key>
     <array>
-        <string>group.cut.the.crap</string>
+        <string>group.cut.the.crap.sharecenter</string>
     </array>
 </dict>
 </plist>

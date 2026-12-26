@@ -104,7 +104,7 @@ end
 
 platform :ios do
   desc "One-time: register both bundle IDs with the App Groups capability, and create the two"
-  desc "App Store profiles. The group itself (group.cut.the.crap) must then be assigned to both"
+  desc "App Store profiles. The group itself (group.cut.the.crap.sharecenter) must then be assigned to both"
   desc "IDs in the developer portal — the App Store Connect API cannot do that step."
   lane :register do
     PROFILES.each_key do |identifier|

@@ -110,7 +110,7 @@ promotes the dialog into `commonMain`, which is where it should have been anyway
 
 Carried here so one Mac session can clear them together:
 
-- Register the App Group `group.cut.the.crap` in the Apple developer account + provisioning, then
+- Register the App Group `group.cut.the.crap.sharecenter` in the Apple developer account + provisioning, then
   `cd iosApp && xcodegen generate` and verify the extension appears in the iOS share sheet and the
   link lands on next open.
 - Verify iOS local backup on a simulator (file appears under Files, WAL checkpoint produced a

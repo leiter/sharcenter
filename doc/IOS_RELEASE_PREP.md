@@ -85,7 +85,7 @@ bumps edit `project.yml` (the `.xcodeproj` is generated and gitignored) and ever
 `xcodegen generate` first. Order for the first upload:
 
 1. `fastlane register` — creates both bundle IDs with the App Groups capability (API key, no login)
-2. developer portal, by hand: create `group.cut.the.crap` and assign it to both IDs (§4)
+2. developer portal, by hand: create `group.cut.the.crap.sharecenter` and assign it to both IDs (§4)
 3. App Store Connect, by hand: create the app record for `cut.the.crap.sharecenter` — the API key
    cannot create apps
 4. `fastlane profiles` — creates the two App Store profiles
@@ -93,7 +93,7 @@ bumps edit `project.yml` (the `.xcodeproj` is generated and gitignored) and ever
 6. `fastlane beta` — bump, archive, upload to TestFlight, commit + tag `ios/<version>+<build>`
 
 ### 4. App Group registration
-`group.cut.the.crap` must exist in the developer account and be enabled on **both** App IDs, or
+`group.cut.the.crap.sharecenter` must exist in the developer account and be enabled on **both** App IDs, or
 device builds fail to sign. The simulator is lenient, which is why this has not surfaced yet.
 
 ### 5. App icon — installed, artwork still needs replacing
