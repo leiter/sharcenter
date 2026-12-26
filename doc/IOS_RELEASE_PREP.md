@@ -86,10 +86,14 @@ bumps edit `project.yml` (the `.xcodeproj` is generated and gitignored) and ever
 
 1. ~~`fastlane register`~~ — **done 2026-12-26**: both bundle IDs exist with the App Groups capability
    enabled. The lane is idempotent (API key, no login)
-2. developer portal, by hand: create `group.cut.the.crap.sharecenter` and assign it to both IDs (§4)
-3. App Store Connect, by hand: create the app record for `cut.the.crap.sharecenter` — the API key
-   cannot create apps
-4. `fastlane profiles` — creates the two App Store profiles
+2. ~~developer portal~~ — **done**: `group.cut.the.crap.sharecenter` created and assigned to both IDs.
+   Pitfall: ticking the group under *Configure* stores nothing until **Save** is pressed on the
+   identifier page. The API cannot show the assignment; a profile's `application-groups` list can
+3. ~~App Store Connect app record~~ — **done** (New App, not New App Bundle), bound to
+   `cut.the.crap.sharecenter`
+4. ~~`fastlane profiles`~~ — **done**: both App Store profiles exist, carry the App Group, valid to
+   2027-05-03 (the distribution certificate's expiry). If a profile is regenerated, delete the old
+   same-named copy from `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`
 5. `./gradlew :shared:linkReleaseFrameworkIosArm64` from the CLI first (see the memory section)
 6. `fastlane beta` — bump, archive, upload to TestFlight, commit + tag `ios/<version>+<build>`
 
