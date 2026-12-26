@@ -22,6 +22,34 @@ narrower and more specific than "iOS has no share sheet", and it is described ne
 
 ---
 
+## 0. Setting the Mac up
+
+```sh
+git clone git@github.com:leiter/sharcenter.git   # or https://github.com/leiter/sharcenter.git
+cd sharcenter
+echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
+./gradlew :shared:desktopTest
+```
+
+Gradle 8.14.3 arrives via the wrapper, so the only prerequisites are a JDK (17 or 21; the modules
+target JVM 11 bytecode), the Android SDK, and — for the iOS half — Xcode with a Simulator plus
+`brew install xcodegen`.
+
+Two things the clone does **not** bring, both gitignored on purpose:
+
+1. **`local.properties`.** It pins `sdk.dir` to the Linux SDK path, so it is not in the repo; write
+   the line above, or just open the project in Android Studio once and let it do so.
+2. **The release keystore.** `app/build.gradle.kts` reads its signing properties from a hardcoded
+   `/home/mandroid/Videos/AA_FILES/sharecare_signature_prop`. The lookup is guarded by `.exists()`,
+   so debug builds are unaffected and a release build on the Mac silently produces an *unsigned*
+   APK — it does not fail, which is the part that misleads. To build a signed release there, copy
+   the keystore and its properties file across and point that path at them. Making the path
+   configurable (an env var or a gitignored `keystore.properties` beside the module, falling back to
+   unsigned) would be a small, worthwhile cleanup the first time this actually gets in the way.
+
+Also absent for the same reason: `.secrets/` and `skills-lock.json`. Nothing in the build reads
+them.
+
 ## 1. What of the new work is already cross-platform
 
 All of it that *can* be, is in `commonMain` and is covered by `desktopTest`:
