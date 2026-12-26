@@ -138,6 +138,10 @@
     <string name="share_edit_dialog_campaign_picker_empty">No campaign posts available</string>
     <string name="share_edit_dialog_save">Save</string>
     <string name="share_edit_dialog_cancel">Cancel</string>
+    <string name="share_edit_dialog_comment_on_x">Reply on X</string>
+    <string name="share_edit_dialog_quote_on_x">Quote on X</string>
+    <string name="campaign_picker_back_to_countries">Back to countries</string>
+    <string name="campaign_picker_last_used">Last used</string>
 
     <!-- Date Range Presets -->
     <string name="date_range_preset_7_days">7 Days</string>
@@ -387,6 +391,10 @@
     <plurals name="chars">
         <item quantity="one">%1$d char</item>
         <item quantity="other">%1$d chars</item>
+    </plurals>
+    <plurals name="campaign_picker_country_posts">
+        <item quantity="one">%1$d post</item>
+        <item quantity="other">%1$d posts</item>
     </plurals>
     <plurals name="campaign_drafts_created">
         <item quantity="one">Created %1$d draft</item>
