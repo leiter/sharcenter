@@ -1,7 +1,9 @@
 package cut.the.crap.data.rest
 
+import cut.the.crap.data.preferences.CAMPAIGN_COUNTRY_HISTORY_STORE
 import cut.the.crap.data.preferences.CAMPAIGN_HIDDEN_POSTS_STORE
 import cut.the.crap.data.preferences.COLOR_HISTORY_STORE
+import cut.the.crap.data.preferences.CampaignCountryHistoryRepository
 import cut.the.crap.data.preferences.CampaignHiddenPostsRepository
 import cut.the.crap.data.preferences.ColorHistoryRepository
 import cut.the.crap.data.preferences.SETTINGS_STORE
@@ -56,6 +58,7 @@ val repositoryModule = module {
     single(named(SETTINGS_STORE)) { createPreferencesStore(SETTINGS_STORE) }
     single(named(COLOR_HISTORY_STORE)) { createPreferencesStore(COLOR_HISTORY_STORE) }
     single(named(CAMPAIGN_HIDDEN_POSTS_STORE)) { createPreferencesStore(CAMPAIGN_HIDDEN_POSTS_STORE) }
+    single(named(CAMPAIGN_COUNTRY_HISTORY_STORE)) { createPreferencesStore(CAMPAIGN_COUNTRY_HISTORY_STORE) }
 
     // Resolves /i/status/ and short links; holds a Ktor client. Was a static object.
     factoryOf(::UrlResolver)
@@ -64,6 +67,7 @@ val repositoryModule = module {
     factory { SettingsRepository(get(named(SETTINGS_STORE))) }
     factory { ColorHistoryRepository(get(named(COLOR_HISTORY_STORE))) }
     factory { CampaignHiddenPostsRepository(get(named(CAMPAIGN_HIDDEN_POSTS_STORE))) }
+    factory { CampaignCountryHistoryRepository(get(named(CAMPAIGN_COUNTRY_HISTORY_STORE))) }
 
     // Action reminders (doc/ACTION_REMINDER_SPEC.md §4.3). The platform supplies the scheduler and
     // notifier; hidden posts reach the dispatcher as a function so it is testable without DataStore.
