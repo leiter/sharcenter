@@ -1,0 +1,32 @@
+Stop losing good links in chat threads and browser tabs. ShareCenter collects what you find across social media into one tagged, searchable library, and helps you turn it into posts of your own.
+
+SHARE IN FROM ANY APP
+Tap Share in Safari, YouTube or any other app and pick ShareCenter. The link lands in your library the next time you open the app.
+
+LINKS THAT EXPLAIN THEMSELVES
+ShareCenter recognises where a link comes from and fills in the details for you:
+• YouTube videos get their title, channel and thumbnail
+• Bluesky and Mastodon posts get their author, text and preview image
+• TikTok and Reddit posts get their author and caption, with short links expanded first
+• Shared profiles become reusable @handles instead of bare URLs
+Anything else is saved exactly as you shared it, so nothing gets lost.
+
+ORGANISE YOUR LIBRARY
+• Tag links with handles, hashtags and keywords
+• Search across titles and descriptions
+• Filter by site, by author or by date
+• Mark favourites, and select many links at once to tag or delete them together
+
+COMPOSE POSTS
+• Write drafts with a live character count (links count as 23 characters, as on X)
+• Links, @handles and #hashtags are highlighted as you type
+• Reorder your drafts, then publish through the share sheet to any app you use
+
+CAMPAIGNS
+Take part in advocacy campaigns with ready-made posts in many languages. Pick a country, choose a post, and send it to X or share it anywhere. Nothing is ever posted on your behalf: every post goes out only when you send it.
+
+PRIVATE BY DESIGN
+• No account and no sign-up
+• No analytics, no ads, no tracking
+• Your library and drafts stay on your device
+• Link details are fetched from each platform's public pages only when you share a link

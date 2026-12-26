@@ -169,6 +169,47 @@ platform :ios do
     tag_release("beta", push: options.fetch(:push, true))
   end
 
+  desc "Upload listing texts, URLs, categories, review info and the age rating (no binary, no screenshots)"
+  desc "Answers behind each value: ../appstore/app_store_connect_answers.md"
+  lane :deliver_metadata do
+    upload_to_app_store(
+      api_key: api_key,
+      app_identifier: APP_ID,
+      metadata_path: File.expand_path("metadata", __dir__),
+      app_rating_config_path: File.expand_path("age_rating.json", __dir__),
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      force: true,                 # no HTML preview to confirm
+      submit_for_review: false,
+      automatic_release: false,
+      precheck_include_in_app_purchases: false
+    )
+  end
+
+  desc "Submit the current App Store version for review (uploads nothing)"
+  desc "The declarations mirror ../appstore/app_store_connect_answers.md - change both together"
+  lane :submit_review do
+    upload_to_app_store(
+      api_key: api_key,
+      app_identifier: APP_ID,
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      skip_metadata: true,
+      submit_for_review: true,
+      automatic_release: false,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      submission_information: {
+        export_compliance_uses_encryption: false,
+        add_id_info_uses_idfa: false,
+        # Link previews show titles, captions and thumbnails from YouTube, Bluesky, Mastodon, TikTok
+        # and Reddit, fetched from their public oEmbed / preview endpoints, which exist for this.
+        # deliver maps true to USES_THIRD_PARTY_CONTENT, the API's "yes, and we have the rights".
+        content_rights_contains_third_party_content: true
+      }
+    )
+  end
+
   desc "Increment the build number in project.yml"
   lane :bump_build do
     UI.success("Build number is now #{bump_build_number}")

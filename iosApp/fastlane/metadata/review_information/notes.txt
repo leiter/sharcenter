@@ -1,0 +1,10 @@
+No account or sign-in is needed. Every feature is available straight after install.
+
+How to try the main flow:
+1. Open Safari (or YouTube), open any page, tap Share and choose ShareCenter. The Share Extension saves the link and closes.
+2. Open ShareCenter. The link appears in the Links tab, with a title and thumbnail where the site provides one.
+3. In the Posts tab, tap + to write a draft, then publish it through the system share sheet.
+
+Campaigns tab: it shows an advocacy campaign curated by the developer, loaded from the developer's own server (cutthecrap.link). It offers ready-made posts in many languages. The app never posts anything itself: the user picks a post and sends it through X or the share sheet. Users cannot publish content to other users from the app.
+
+Link details are fetched from public, unauthenticated endpoints (YouTube oEmbed, Bluesky and Mastodon public APIs, TikTok and Reddit oEmbed). No credentials are used, and the app collects no personal data.

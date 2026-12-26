@@ -120,6 +120,10 @@ legal declaration, not a build setting.
 
 ## Not blocking iteration 1
 
+- **Listing texts and questionnaire answers** — prepared: `iosApp/appstore/app_store_connect_answers.md`
+  (the answers and their open items), `iosApp/fastlane/metadata/` (texts, uploaded by
+  `fastlane deliver_metadata`), `iosApp/fastlane/age_rating.json`, and the `submit_review` lane's
+  declarations. Not uploaded yet.
 - **Privacy manifest** (`PrivacyInfo.xcprivacy`) — required for App Store *submission*, not for
   TestFlight. Needs an audit of which required-reason APIs the app and its dependencies touch.
 - **Screenshots** — App Store listing only. 6.9" iPhone and 13" iPad are the two mandatory sizes.
