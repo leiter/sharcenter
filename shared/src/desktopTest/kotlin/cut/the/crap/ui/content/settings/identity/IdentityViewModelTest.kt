@@ -2,9 +2,17 @@ package cut.the.crap.ui.content.settings.identity
 
 import cut.the.crap.data.rest.AppError
 import cut.the.crap.data.rest.Result
+import cut.the.crap.fake.FakeCampaignRepository
+import cut.the.crap.fake.FakeFileAccess
 import cut.the.crap.fake.FakeIdentityKeyStore
 import cut.the.crap.fake.FakeIdentityRepository
+import cut.the.crap.fake.testIdentityFiles
+import cut.the.crap.fake.testIdentityPreferences
+import cut.the.crap.fake.testIdentityViewModel
 import cut.the.crap.identity.IdentityManager
+import kotlinx.coroutines.flow.first
+import cut.the.crap.platform.PlatformUri
+import cut.the.crap.identity.IdentityImportResult
 import cut.the.crap.platform.JvmCryptoProvider
 import cut.the.crap.testutils.MainDispatcherRule
 import cut.the.crap.tools.decodeBase64Url
@@ -40,8 +48,12 @@ class IdentityViewModelTest {
     private val keyStore = FakeIdentityKeyStore()
     private val manager = IdentityManager(keyStore, crypto)
 
+    private val fileAccess = FakeFileAccess()
+    private val preferences = testIdentityPreferences()
+    private val campaigns = FakeCampaignRepository()
+
     private fun viewModel(repository: FakeIdentityRepository) =
-        IdentityViewModel(manager, repository)
+        testIdentityViewModel(manager, repository, fileAccess, preferences, campaigns, cpu = testDispatcher)
 
     // --- states -------------------------------------------------------------
 
@@ -324,5 +336,193 @@ class IdentityViewModelTest {
         assertEquals(IdentityNotice.RENAMED, model.state.value.notice)
         model.consumeNotice()
         assertNull(model.state.value.notice)
+    }
+
+
+    // --- identity file (plan E4) ---------------------------------------------------------------
+
+    private val password = "a long enough password"
+
+    @Test
+    fun `exporting saves a dated ctcid file that opens with the password`() = runTest(testDispatcher) {
+        val repository = FakeIdentityRepository()
+        val model = viewModel(repository)
+        model.createIdentity("Alice", null)
+        advanceUntilIdle()
+
+        model.exportFile(password)
+        advanceUntilIdle()
+
+        assertEquals(IdentityNotice.FILE_EXPORTED, model.state.value.notice)
+        val (name, text) = fileAccess.saved.single()
+        assertTrue(Regex("""sharecenter-identity-\d{4}-\d{2}-\d{2}\.ctcid""").matches(name), name)
+
+        val elsewhere = IdentityManager(FakeIdentityKeyStore(), crypto)
+        val imported = testIdentityFiles(elsewhere).import(text, password)
+        assertEquals(IdentityImportResult.Imported("user-1", "Alice"), imported)
+        assertEquals(manager.current(), elsewhere.current())
+        assertTrue(preferences.recoveryReminderDone.first(), "an exported file settles the reminder")
+    }
+
+    @Test
+    fun `a failed save says so and does not settle the reminder`() = runTest(testDispatcher) {
+        manager.getOrCreate()
+        fileAccess.saveFailure = IllegalStateException("disk full")
+        val model = viewModel(FakeIdentityRepository.registered())
+        advanceUntilIdle()
+
+        model.exportFile(password)
+        advanceUntilIdle()
+
+        assertEquals(IdentityNotice.FILE_EXPORT_FAILED, model.state.value.notice)
+        assertTrue(!preferences.recoveryReminderDone.first())
+    }
+
+    @Test
+    fun `importing a file replaces the identity and asks the server about it`() = runTest(testDispatcher) {
+        val other = IdentityManager(FakeIdentityKeyStore(), crypto).also { it.getOrCreate() }
+        val text = testIdentityFiles(other).export(password, "user-1", null, 1)!!
+        fileAccess.addTextFile("file://id.ctcid", text)
+        manager.getOrCreate()
+        val repository = FakeIdentityRepository.registered(FakeIdentityRepository.key("k"))
+        val model = viewModel(repository)
+        advanceUntilIdle()
+
+        model.importFile(PlatformUri("file://id.ctcid"), password)
+        advanceUntilIdle()
+
+        assertEquals(IdentityNotice.FILE_IMPORTED, model.state.value.notice)
+        assertEquals(other.current(), manager.current())
+        assertEquals(other.current()!!.keyId, model.state.value.keyId)
+        assertIs<ServerState.Registered>(model.state.value.server)
+    }
+
+    @Test
+    fun `a wrong password or a foreign file keeps the current identity`() = runTest(testDispatcher) {
+        val text = testIdentityFiles(IdentityManager(FakeIdentityKeyStore(), crypto).also { it.getOrCreate() })
+            .export(password, null, null, 1)!!
+        fileAccess.addTextFile("file://id.ctcid", text)
+        fileAccess.addTextFile("file://notes.txt", "shopping list")
+        val before = manager.getOrCreate()
+        val model = viewModel(FakeIdentityRepository.registered())
+        advanceUntilIdle()
+
+        model.importFile(PlatformUri("file://id.ctcid"), "not the password")
+        advanceUntilIdle()
+        assertEquals(IdentityNotice.FILE_WRONG_PASSWORD, model.state.value.notice)
+
+        model.importFile(PlatformUri("file://notes.txt"), password)
+        advanceUntilIdle()
+        assertEquals(IdentityNotice.FILE_NOT_IDENTITY, model.state.value.notice)
+
+        model.importFile(PlatformUri("file://missing"), password)
+        advanceUntilIdle()
+        assertEquals(IdentityNotice.FILE_UNREADABLE, model.state.value.notice)
+
+        assertEquals(before, manager.current())
+    }
+
+    // --- recovery reminder (plan T4) -----------------------------------------------------------
+
+    @Test
+    fun `revealing the phrase settles the reminder, resetting re-arms it`() = runTest(testDispatcher) {
+        manager.getOrCreate()
+        val model = viewModel(FakeIdentityRepository.registered())
+        advanceUntilIdle()
+
+        model.revealRecoveryPhrase()
+        advanceUntilIdle()
+        assertTrue(preferences.recoveryReminderDone.first())
+
+        model.resetIdentity()
+        advanceUntilIdle()
+        assertTrue(!preferences.recoveryReminderDone.first(), "a new identity is a new secret to save")
+    }
+
+    // --- deletion (plan DEL2, DEL3) ------------------------------------------------------------
+
+    @Test
+    fun `the deletion preview counts the campaigns this identity owns`() = runTest(testDispatcher) {
+        manager.getOrCreate()
+        campaigns.summaries = listOf(
+            FakeCampaignRepository.summary("a", role = "owner"),
+            FakeCampaignRepository.summary("b", role = "member"),
+            FakeCampaignRepository.summary("c", role = "owner"),
+            FakeCampaignRepository.summary("abu-safiya", featured = true),
+        )
+        val model = viewModel(FakeIdentityRepository.registered())
+        advanceUntilIdle()
+
+        model.prepareDeletion()
+        advanceUntilIdle()
+
+        assertEquals(DeletionPreview(ownedCampaigns = 2), model.state.value.deletion)
+        model.cancelDeletion()
+        assertNull(model.state.value.deletion)
+    }
+
+    @Test
+    fun `an unreachable campaign list gives a preview without a number`() = runTest(testDispatcher) {
+        manager.getOrCreate()
+        campaigns.failure = Result.Error(AppError.Network("offline"))
+        val model = viewModel(FakeIdentityRepository.registered())
+        advanceUntilIdle()
+
+        model.prepareDeletion()
+        advanceUntilIdle()
+
+        assertEquals(DeletionPreview(ownedCampaigns = null), model.state.value.deletion)
+    }
+
+    @Test
+    fun `deleting removes the identity on the server first, then the key here`() = runTest(testDispatcher) {
+        manager.getOrCreate()
+        val repository = FakeIdentityRepository.registered(FakeIdentityRepository.key("k"))
+        val model = viewModel(repository)
+        advanceUntilIdle()
+
+        model.prepareDeletion()
+        advanceUntilIdle()
+        model.deleteIdentity()
+        advanceUntilIdle()
+
+        assertTrue("deleteAccount" in repository.calls)
+        assertNull(manager.current())
+        assertNull(repository.profile)
+        assertEquals(IdentityNotice.IDENTITY_DELETED, model.state.value.notice)
+        assertTrue(!model.state.value.hasIdentity)
+        assertNull(model.state.value.deletion)
+    }
+
+    @Test
+    fun `an identity the server no longer knows is forgotten locally too`() = runTest(testDispatcher) {
+        manager.getOrCreate()
+        val repository = FakeIdentityRepository(profile = null)
+        val model = viewModel(repository)
+        advanceUntilIdle()
+
+        model.deleteIdentity()
+        advanceUntilIdle()
+
+        assertNull(manager.current())
+        assertEquals(IdentityNotice.IDENTITY_DELETED, model.state.value.notice)
+    }
+
+    @Test
+    fun `if the server cannot be reached, nothing is deleted anywhere`() = runTest(testDispatcher) {
+        val before = manager.getOrCreate()
+        val repository = FakeIdentityRepository.registered(FakeIdentityRepository.key("k"))
+        val model = viewModel(repository)
+        advanceUntilIdle()
+        model.prepareDeletion()
+        advanceUntilIdle()
+
+        repository.failure = Result.Error(AppError.Network("offline"))
+        model.deleteIdentity()
+        advanceUntilIdle()
+
+        assertEquals(before, manager.current())
+        assertEquals(IdentityNotice.NETWORK_ERROR, model.state.value.notice)
+        assertNull(model.state.value.deletion, "the dialog closes so the notice is visible")
     }
 }

@@ -134,6 +134,26 @@ class IdentityRepositoryTest {
     }
 
     @Test
+    fun `deleteAccount deletes users-me`() = runTest {
+        val result = repository(status = HttpStatusCode.NoContent, body = "").deleteAccount()
+
+        assertEquals(HttpMethod.Delete, captured.single().method)
+        assertEquals("https://cutthecrap.link/api/users/me", captured.single().url.toString())
+        assertIs<Result.Success<Unit>>(result)
+    }
+
+    @Test
+    fun `deleting an identity the server no longer knows surfaces unknown_key`() = runTest {
+        val result = repository(
+            status = HttpStatusCode.Unauthorized,
+            body = """{"error":"unknown_key","detail":"..."}""",
+        ).deleteAccount()
+
+        val error = assertIs<Result.Error>(result).error
+        assertEquals(AppError.Client(401, "unknown_key"), error)
+    }
+
+    @Test
     fun `a base64url key id passes through the path unchanged`() = runTest {
         // base64url is entirely unreserved characters, so percent-encoding must be a no-op —
         // otherwise the signed path and the path the server sees would differ and every device

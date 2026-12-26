@@ -2,6 +2,7 @@ package cut.the.crap.identity
 
 import cut.the.crap.platform.AES_256_KEY_SIZE
 import cut.the.crap.platform.AES_GCM_NONCE_SIZE
+import cut.the.crap.platform.CryptoProvider
 import cut.the.crap.platform.ED25519_SEED_SIZE
 import cut.the.crap.platform.SymmetricCrypto
 import cut.the.crap.tools.decodeBase64Url
@@ -59,13 +60,17 @@ sealed interface IdentityFileReadResult {
  */
 class IdentityFileCodec(
     private val crypto: SymmetricCrypto,
-    private val randomBytes: (Int) -> ByteArray,
+    /** Only for salt and nonce. */
+    private val random: CryptoProvider,
     private val iterations: Int = DEFAULT_ITERATIONS,
 ) {
 
     /** Encrypts [seed] (and the labels that help the user recognise it) under [password]. */
     fun write(seed: ByteArray, userId: String?, displayName: String?, password: String, createdAt: Long): String =
-        write(seed, userId, displayName, password, createdAt, randomBytes(SALT_SIZE), randomBytes(AES_GCM_NONCE_SIZE))
+        write(
+            seed, userId, displayName, password, createdAt,
+            random.randomBytes(SALT_SIZE), random.randomBytes(AES_GCM_NONCE_SIZE),
+        )
 
     internal fun write(
         seed: ByteArray,

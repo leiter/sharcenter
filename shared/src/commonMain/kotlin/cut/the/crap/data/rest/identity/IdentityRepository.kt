@@ -60,6 +60,15 @@ interface IdentityRepository {
      * deliberate path for that.
      */
     suspend fun revokeKey(pubkey: String): Result<DeviceKey>
+
+    /**
+     * Deletes this identity on the server — the user, every device key, the campaigns it owns
+     * and its memberships (`DELETE /api/users/me`, `doc/IDENTITY_IOS_PLAN.md` DEL1, P11).
+     *
+     * Server first, always: the caller forgets the local key only after this succeeds, so a
+     * dropped connection cannot leave an account behind with nobody holding its key.
+     */
+    suspend fun deleteAccount(): Result<Unit>
 }
 
 /** The server's view of this install's identity. */
@@ -133,6 +142,9 @@ class IdentityRepositoryImpl(
     override suspend fun revokeKey(pubkey: String): Result<DeviceKey> =
         call { client.delete(url("$KEYS_PATH/${pubkey.encodeURLPathPart()}")) }
             .map { response -> response.body<KeyResponse>().toDomain() }
+
+    override suspend fun deleteAccount(): Result<Unit> =
+        call { client.delete(url(ME_PATH)) }.map { }
 
     private fun url(path: String) = config.campaignBaseUrl.trimEnd('/') + path
 

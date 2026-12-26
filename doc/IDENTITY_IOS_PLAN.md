@@ -56,7 +56,7 @@ Everything up to T12 can be done without B1/B2.
 
 ### Shared (commonMain) — testable on desktop, benefits Android immediately
 
-- [ ] **T1. Classify `401` in the campaign dialogs.**
+- [x] **T1. Classify `401` in the campaign dialogs.**
   `CampaignDialogs.kt` maps every `Result.Error` to the generic message. Distinguish
   `AppError.Client(401, …)` (and the server's `error` codes, e.g. `unknown_key`, `key_revoked`) from
   validation errors. New strings in `composeResources/values/strings.xml` (+ the existing
@@ -65,16 +65,18 @@ Everything up to T12 can be done without B1/B2.
   (or similar) instead of "Check the JSON" / "That code didn't work".
   *Test:* view-model/dialog test in `desktopTest` with a fake `CampaignRepository` returning
   `AppError.Client(401, "unknown_key")`.
+  **Done** — `6a61cfd`. `CampaignActionFailure`; the repository keeps the server's `error` code.
 
-- [ ] **T2. An "ensure identity" use case.** One function both dialogs call before submitting:
+- [x] **T2. An "ensure identity" use case.** One function both dialogs call before submitting:
   no seed → needs consent (T3); seed but not registered → `IdentityRepository.register()`;
   registered → proceed. Lives next to `IdentityManager` (e.g. `identity/EnsureIdentity.kt`).
   "Registered" must be knowable offline — store it in settings after a successful `register`, or
   treat `register` as idempotent (it is, server-side: `IDENTITY_SPEC.md` §5.1) and call it once.
   *Done when:* unit tests cover the three states plus "server unreachable" and "register 4xx".
   *Test:* `./gradlew :shared:desktopTest --tests '*EnsureIdentity*'`.
+  **Done** — `6a61cfd`. `IdentityGate`; registration state is not cached — `register` is idempotent, so `runSigned` retries once after `401 unknown_key`.
 
-- [ ] **T3. First-use consent screen.** Shown by Create/Join when T2 says consent is needed.
+- [x] **T3. First-use consent screen.** Shown by Create/Join when T2 says consent is needed.
   Draft text: *"Creating or joining a campaign needs a campaign identity — a key created on this
   device. There is no account and no password. The server stores a random user ID, this device's
   public key and, if you enter one, a display name. Viewing campaigns does not need it."*
@@ -82,13 +84,15 @@ Everything up to T12 can be done without B1/B2.
   *Done when:* accepting creates + registers and then continues the original create/join;
   cancelling leaves no seed behind.
   *Test:* headless compose test in `desktopTest` (pattern: `IdentityScreenTest`).
+  **Done** — `6a61cfd`. `IdentityConsentDialog`; "I already have an identity" opens Settings → Identity (file import and phrase are there). Create/Join are hidden where no gate is bound.
 
-- [ ] **T4. Recovery-phrase nudge after creating a campaign.** After a successful create, if the
+- [x] **T4. Recovery-phrase nudge after creating a campaign.** After a successful create, if the
   phrase has never been revealed, offer "Save your recovery phrase — it is the only way to keep
   this campaign if you lose the device", linking to Settings → Identity's reveal flow.
   Needs a "phrase revealed" flag (settings).
   *Done when:* shown once, never again after reveal or after "Not now" ×1.
   *Test:* view-model test.
+  **Done** — `6a61cfd` + the identity-screen commit. `RecoveryReminderStore`; settled by revealing the phrase, exporting a file or "Not now"; re-armed by reset, restore, import and delete.
 
 ### iOS implementation
 
@@ -146,7 +150,7 @@ Everything up to T12 can be done without B1/B2.
 
 ### Identity export / import (P8, P9)
 
-- [ ] **E1. File format, written down first.** New section in `IDENTITY_SPEC.md` §6.4. Proposal:
+- [x] **E1. File format, written down first.** New section in `IDENTITY_SPEC.md` §6.4. Proposal:
 
   ```jsonc
   {
@@ -164,8 +168,9 @@ Everything up to T12 can be done without B1/B2.
   Unknown `v` → refuse with "made by a newer version". Iterations are read from the file (so they
   can be raised later) but capped on import (e.g. ≤ 10 000 000) to stop a hostile file from hanging
   the app.
+  **Done** — `e2cc6e0`. `IDENTITY_SPEC.md` §6.4; iterations are part of the AAD too.
 
-- [ ] **E2. `SymmetricCrypto` seam + implementations.** New interface next to `CryptoProvider`
+- [ ] **E2. `SymmetricCrypto` seam + implementations.** *(JVM half done in `e2cc6e0`: Bouncy Castle, not `javax.crypto` — see §6.4. iOS half open.)* New interface next to `CryptoProvider`
   (keep that one unchanged): `pbkdf2Sha256(password, salt, iterations, length)`,
   `aesGcmSeal(key, nonce, plaintext, aad)`, `aesGcmOpen(key, nonce, ciphertext, aad): ByteArray?`
   (null on auth failure — never throw for a wrong password).
@@ -175,20 +180,22 @@ Everything up to T12 can be done without B1/B2.
   *Test:* one fixed vector (password, salt, nonce, seed → exact file bytes) asserted in
   `desktopTest` **and** `iosSimulatorArm64Test`; wrong password → null; flipped header byte → null.
 
-- [ ] **E3. `IdentityFile` (commonMain): `export(password)` / `import(bytes, password)`.**
+- [x] **E3. `IdentityFile` (commonMain): `export(password)` / `import(bytes, password)`.**
   Pure logic over E2 + `IdentityManager`. Password rule: ≥ 10 characters, entered twice on export.
   Import result types: `Ok`, `WrongPassword`, `NotAnIdentityFile`, `UnsupportedVersion`,
   `Corrupt`. After a successful import: store the seed, then `GET /api/users/me` to confirm the
   server knows the key (offline → keep it, mark "not yet verified").
   *Test:* `desktopTest` round-trip, every failure type, import over an existing identity.
+  **Done** — `e2cc6e0`. `IdentityFileCodec` + `IdentityFiles`.
 
-- [ ] **E4. Settings → Identity: "Export identity file" / "Import identity file".**
+- [x] **E4. Settings → Identity: "Export identity file" / "Import identity file".**
   Export sits behind the same confirmation as revealing the phrase, and says plainly: *"Anyone with
   this file and its password can act as you. Keep it private."* Import when an identity already
   exists: *"This replaces the identity on this device. Export the current one first if you still
   need it."* — with an *Export first* button. Also offered on the first-use screen (T3) as
   *"I already have an identity"* → import file or enter phrase.
   *Test:* headless compose test for both confirmations and the replace warning.
+  **Done** — identity-screen commit. Export is saved with `FileAccess.saveToDownloads` (Downloads on Android, app Documents on iOS — E5 must make that folder visible in Files). Import uses `rememberFilePicker("*/*")`. No separate *Export first* button: the replace warning says to save the current identity first, and the export button is on the same card.
 
 - [ ] **E5. File save/open on iOS.** The iOS file seam returns nothing today (`FilePicker.ios.kt`),
   which is why the library Import/Export is broken there (R1). Implement save
@@ -202,20 +209,22 @@ Everything up to T12 can be done without B1/B2.
 - [ ] **DEL1. Server: `DELETE /api/users/me`** (signed). In one transaction: delete owned campaigns
   (items, invites, memberships, claims), remove the user's memberships elsewhere, delete all
   `user_key` rows and the `user` row. → `204`. A later request with the deleted key → `401
-  unknown_key`. Optional `GET /api/users/me/deletion-preview` → `{ owned_campaigns: n }` for the
-  confirmation screen (or add the count to `GET /api/users/me`).
+  unknown_key`. (No preview endpoint needed: the client counts `role == "owner"` in
+  `GET /api/campaigns/mine`.)
   Server tests in its own suite; mind `deploy.sh`'s allowlist (`IDENTITY_SPEC.md` §3.2 warning).
   Update `IDENTITY_SPEC.md` §5 and §6.3.
-- [ ] **DEL2. Client: `IdentityRepository.deleteAccount()`** then `IdentityManager.reset()` and
+- [x] **DEL2. Client: `IdentityRepository.deleteAccount()`** then `IdentityManager.reset()` and
   clear cached registration state (T2). Server deletion first; the local key is forgotten only
   after `204` (or `401 unknown_key`, which means already gone) — otherwise the user loses the key
   to an account that still exists.
   *Test:* repository + view-model tests for 204, 401, offline (nothing deleted locally).
-- [ ] **DEL3. Settings → Identity: "Delete identity"**, separate from "Reset identity" and clearly
+  **Done** — identity-screen commit. `IdentityRepository.deleteAccount()`; `IdentityViewModel.deleteIdentity()` forgets the key only after 204 or `401 unknown_key`.
+- [x] **DEL3. Settings → Identity: "Delete identity"**, separate from "Reset identity" and clearly
   explained: delete = gone from the server, including N owned campaigns; reset = only forget it on
   this device. Typed confirmation ("DELETE") or a two-step confirm. Visible wherever an identity
   exists, all platforms.
   *Test:* headless compose test; integration test against the local server (T13).
+  **Done** — identity-screen commit. Shown when the identity is registered. The owned-campaign count comes from `GET /api/campaigns/mine` (role `owner`), so DEL1 needs no preview endpoint.
 - [ ] **DEL4. Policy:** privacy policy "Deleting your data" → in-app deletion, email as fallback;
   App Review notes mention where the button is.
 

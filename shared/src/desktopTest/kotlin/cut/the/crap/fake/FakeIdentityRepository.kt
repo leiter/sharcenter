@@ -77,6 +77,14 @@ class FakeIdentityRepository(
         return Result.Success(revoked)
     }
 
+    override suspend fun deleteAccount(): Result<Unit> {
+        calls += "deleteAccount"
+        failure?.let { return it }
+        profile ?: return unknownKey()
+        profile = null
+        return Result.Success(Unit)
+    }
+
     private fun unknownKey() = Result.Error(AppError.Client(401, "unknown_key"), retryable = false)
 
     companion object {

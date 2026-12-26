@@ -41,11 +41,47 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import cut.the.crap.data.rest.identity.DeviceKey
+import cut.the.crap.identity.IDENTITY_FILE_MIN_PASSWORD_LENGTH
 import cut.the.crap.platform.Notifier
+import cut.the.crap.platform.PlatformUri
+import cut.the.crap.platform.rememberFilePicker
+import cut.the.crap.shared.resources.identity_delete
+import cut.the.crap.shared.resources.identity_delete_body
+import cut.the.crap.shared.resources.identity_delete_body_count
+import cut.the.crap.shared.resources.identity_delete_body_unknown
+import cut.the.crap.shared.resources.identity_delete_section
+import cut.the.crap.shared.resources.identity_delete_title
+import cut.the.crap.shared.resources.identity_delete_type
+import cut.the.crap.shared.resources.identity_file_body
+import cut.the.crap.shared.resources.identity_file_choose
+import cut.the.crap.shared.resources.identity_file_export
+import cut.the.crap.shared.resources.identity_file_export_body
+import cut.the.crap.shared.resources.identity_file_export_title
+import cut.the.crap.shared.resources.identity_file_import
+import cut.the.crap.shared.resources.identity_file_import_password
+import cut.the.crap.shared.resources.identity_file_import_title
+import cut.the.crap.shared.resources.identity_file_password
+import cut.the.crap.shared.resources.identity_file_password_mismatch
+import cut.the.crap.shared.resources.identity_file_password_repeat
+import cut.the.crap.shared.resources.identity_file_replace_body
+import cut.the.crap.shared.resources.identity_file_replace_title
+import cut.the.crap.shared.resources.identity_file_section
+import cut.the.crap.shared.resources.identity_notice_deleted
+import cut.the.crap.shared.resources.identity_notice_file_corrupt
+import cut.the.crap.shared.resources.identity_notice_file_export_failed
+import cut.the.crap.shared.resources.identity_notice_file_exported
+import cut.the.crap.shared.resources.identity_notice_file_imported
+import cut.the.crap.shared.resources.identity_notice_file_not_identity
+import cut.the.crap.shared.resources.identity_notice_file_unreadable
+import cut.the.crap.shared.resources.identity_notice_file_unsupported
+import cut.the.crap.shared.resources.identity_notice_file_wrong_password
 import cut.the.crap.shared.resources.*
 import cut.the.crap.tools.formatMediumDateTime
 import cut.the.crap.ui.components.BottomNavigationBar
@@ -115,7 +151,10 @@ fun IdentityScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when {
-                    !state.hasIdentity -> item { CreateIdentityCard(state, viewModel) }
+                    !state.hasIdentity -> {
+                        item { CreateIdentityCard(state, viewModel) }
+                        item { IdentityFileCard(state, viewModel) }
+                    }
 
                     else -> {
                         item { ServerStatusCard(state, viewModel, copy) }
@@ -127,8 +166,12 @@ fun IdentityScreen(
                             item { JoinIdentityCard(state, viewModel, copy) }
                         }
                         item { RecoveryPhraseCard(state, viewModel, copy) }
+                        item { IdentityFileCard(state, viewModel) }
                         item { RestorePhraseCard(viewModel, state.busy) }
                         item { ResetCard(viewModel) }
+                        if (state.server is ServerState.Registered) {
+                            item { DeleteIdentityCard(state, viewModel) }
+                        }
                     }
                 }
             }
@@ -540,7 +583,216 @@ private fun ResetCard(viewModel: IdentityViewModel) {
     }
 }
 
+/**
+ * Export / import of the password-encrypted identity file (`IDENTITY_SPEC.md` §6.4). Export is
+ * offered only when there is something to export; import over an existing identity is confirmed
+ * first, because it replaces it.
+ */
+@Composable
+private fun IdentityFileCard(state: IdentityUiState, viewModel: IdentityViewModel) {
+    var exporting by remember { mutableStateOf(false) }
+    var confirmingReplace by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<PlatformUri?>(null) }
+    // `*/*`: a `.ctcid` file has no registered type, so providers report it as
+    // application/octet-stream or not at all; filtering would hide it.
+    val picker = rememberFilePicker(mimeTypes = listOf("*/*")) { uris -> picked = uris.firstOrNull() }
+
+    SectionCard {
+        Text(
+            stringResource(Res.string.identity_file_section),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(stringResource(Res.string.identity_file_body))
+        if (state.hasIdentity) {
+            OutlinedButton(onClick = { exporting = true }, enabled = !state.busy) {
+                Text(stringResource(Res.string.identity_file_export))
+            }
+        }
+        OutlinedButton(
+            onClick = { if (state.hasIdentity) confirmingReplace = true else picker.launch() },
+            enabled = !state.busy,
+        ) { Text(stringResource(Res.string.identity_file_import)) }
+    }
+
+    if (exporting) {
+        ExportFileDialog(
+            onDismiss = { exporting = false },
+            onExport = { password ->
+                exporting = false
+                viewModel.exportFile(password)
+            },
+        )
+    }
+    if (confirmingReplace) {
+        ConfirmDialog(
+            title = stringResource(Res.string.identity_file_replace_title),
+            body = stringResource(Res.string.identity_file_replace_body),
+            confirm = stringResource(Res.string.identity_file_choose),
+            destructive = true,
+            onDismiss = { confirmingReplace = false },
+            onConfirm = {
+                confirmingReplace = false
+                picker.launch()
+            },
+        )
+    }
+    picked?.let { uri ->
+        PasswordDialog(
+            title = stringResource(Res.string.identity_file_import_title),
+            body = null,
+            label = stringResource(Res.string.identity_file_import_password),
+            confirm = stringResource(Res.string.identity_file_import),
+            onDismiss = { picked = null },
+            onConfirm = { password ->
+                picked = null
+                viewModel.importFile(uri, password)
+            },
+        )
+    }
+}
+
+/** The export warning and a password entered twice, at least [IDENTITY_FILE_MIN_PASSWORD_LENGTH] long. */
+@Composable
+private fun ExportFileDialog(onDismiss: () -> Unit, onExport: (String) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    val longEnough = password.length >= IDENTITY_FILE_MIN_PASSWORD_LENGTH
+    val mismatch = repeat.isNotEmpty() && repeat != password
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.identity_file_export_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.identity_file_export_body))
+                PasswordField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(Res.string.identity_file_password, IDENTITY_FILE_MIN_PASSWORD_LENGTH),
+                )
+                PasswordField(
+                    value = repeat,
+                    onValueChange = { repeat = it },
+                    label = stringResource(Res.string.identity_file_password_repeat),
+                )
+                if (mismatch) {
+                    Text(
+                        stringResource(Res.string.identity_file_password_mismatch),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onExport(password) }, enabled = longEnough && repeat == password) {
+                Text(stringResource(Res.string.identity_file_export))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.dialog_cancel)) }
+        },
+    )
+}
+
+/**
+ * Deleting is not resetting: it removes the identity and its campaigns from the server for every
+ * device (`IDENTITY_IOS_PLAN.md` DEL3). The confirmation names what goes and wants the word typed.
+ */
+@Composable
+private fun DeleteIdentityCard(state: IdentityUiState, viewModel: IdentityViewModel) {
+    SectionCard {
+        Text(
+            stringResource(Res.string.identity_delete_section),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Text(stringResource(Res.string.identity_delete_body))
+        OutlinedButton(onClick = viewModel::prepareDeletion, enabled = !state.busy) {
+            Text(stringResource(Res.string.identity_delete))
+        }
+    }
+
+    state.deletion?.let { preview ->
+        var typed by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = viewModel::cancelDeletion,
+            title = { Text(stringResource(Res.string.identity_delete_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        preview.ownedCampaigns?.let {
+                            stringResource(Res.string.identity_delete_body_count, it)
+                        } ?: stringResource(Res.string.identity_delete_body_unknown),
+                    )
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it },
+                        label = { Text(stringResource(Res.string.identity_delete_type)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::deleteIdentity,
+                    enabled = typed.trim() == DELETE_CONFIRMATION_WORD && !state.busy,
+                ) {
+                    Text(stringResource(Res.string.identity_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelDeletion) { Text(stringResource(Res.string.dialog_cancel)) }
+            },
+        )
+    }
+}
+
+/** The word the delete confirmation wants typed. Not translated: it is a key, not a sentence. */
+const val DELETE_CONFIRMATION_WORD = "DELETE"
+
 /* ------------------------------------------------------------------- pieces */
+
+@Composable
+private fun PasswordField(value: String, onValueChange: (String) -> Unit, label: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun PasswordDialog(
+    title: String,
+    body: String?,
+    label: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                body?.let { Text(it) }
+                PasswordField(value = password, onValueChange = { password = it }, label = label)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(password) }, enabled = password.isNotEmpty()) { Text(confirm) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.dialog_cancel)) }
+        },
+    )
+}
 
 @Composable
 private fun LabelledValue(label: String, value: String, copy: (String) -> Unit) {
@@ -648,4 +900,13 @@ private fun IdentityNotice.text(): StringResource = when (this) {
     IdentityNotice.NOT_AUTHENTICATED -> Res.string.identity_notice_not_authenticated
     IdentityNotice.NETWORK_ERROR -> Res.string.identity_notice_network
     IdentityNotice.SERVER_ERROR -> Res.string.identity_notice_server
+    IdentityNotice.FILE_EXPORTED -> Res.string.identity_notice_file_exported
+    IdentityNotice.FILE_EXPORT_FAILED -> Res.string.identity_notice_file_export_failed
+    IdentityNotice.FILE_IMPORTED -> Res.string.identity_notice_file_imported
+    IdentityNotice.FILE_UNREADABLE -> Res.string.identity_notice_file_unreadable
+    IdentityNotice.FILE_WRONG_PASSWORD -> Res.string.identity_notice_file_wrong_password
+    IdentityNotice.FILE_NOT_IDENTITY -> Res.string.identity_notice_file_not_identity
+    IdentityNotice.FILE_UNSUPPORTED_VERSION -> Res.string.identity_notice_file_unsupported
+    IdentityNotice.FILE_CORRUPT -> Res.string.identity_notice_file_corrupt
+    IdentityNotice.IDENTITY_DELETED -> Res.string.identity_notice_deleted
 }

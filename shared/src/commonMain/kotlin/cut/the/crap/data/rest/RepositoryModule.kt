@@ -7,6 +7,7 @@ import cut.the.crap.data.preferences.CampaignCountryHistoryRepository
 import cut.the.crap.data.preferences.CampaignHiddenPostsRepository
 import cut.the.crap.data.preferences.IDENTITY_PREFERENCES_STORE
 import cut.the.crap.data.preferences.IdentityPreferencesRepository
+import cut.the.crap.data.preferences.RecoveryReminderStore
 import cut.the.crap.data.preferences.ColorHistoryRepository
 import cut.the.crap.data.preferences.SETTINGS_STORE
 import cut.the.crap.data.preferences.SettingsRepository
@@ -71,7 +72,7 @@ val repositoryModule = module {
     factory { ColorHistoryRepository(get(named(COLOR_HISTORY_STORE))) }
     factory { CampaignHiddenPostsRepository(get(named(CAMPAIGN_HIDDEN_POSTS_STORE))) }
     factory { CampaignCountryHistoryRepository(get(named(CAMPAIGN_COUNTRY_HISTORY_STORE))) }
-    factory { IdentityPreferencesRepository(get(named(IDENTITY_PREFERENCES_STORE))) }
+    factory<RecoveryReminderStore> { IdentityPreferencesRepository(get(named(IDENTITY_PREFERENCES_STORE))) }
 
     // Action reminders (doc/ACTION_REMINDER_SPEC.md §4.3). The platform supplies the scheduler and
     // notifier; hidden posts reach the dispatcher as a function so it is testable without DataStore.

@@ -6,12 +6,27 @@ import cut.the.crap.data.rest.AppError
 import cut.the.crap.data.rest.Result
 import cut.the.crap.data.rest.identity.DeviceKey
 import cut.the.crap.data.rest.identity.IdentityRepository
+import cut.the.crap.data.preferences.RecoveryReminderStore
+import cut.the.crap.data.rest.campaign.CampaignRepository
+import cut.the.crap.identity.IDENTITY_FILE_EXTENSION
+import cut.the.crap.identity.IdentityFiles
+import cut.the.crap.identity.IdentityImportResult
 import cut.the.crap.identity.IdentityManager
+import cut.the.crap.platform.FileAccess
+import cut.the.crap.platform.PlatformUri
+import cut.the.crap.tools.currentTimeMillis
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import cut.the.crap.identity.MnemonicResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * What the server currently says about this install's key.
@@ -67,7 +82,26 @@ enum class IdentityNotice {
     NOT_AUTHENTICATED,
     NETWORK_ERROR,
     SERVER_ERROR,
+    FILE_EXPORTED,
+    FILE_EXPORT_FAILED,
+    FILE_IMPORTED,
+    FILE_UNREADABLE,
+    FILE_WRONG_PASSWORD,
+    FILE_NOT_IDENTITY,
+    FILE_UNSUPPORTED_VERSION,
+    FILE_CORRUPT,
+    IDENTITY_DELETED,
 }
+
+/**
+ * What deleting this identity will take with it, shown in the confirmation before anything happens
+ * (`doc/IDENTITY_IOS_PLAN.md` DEL3).
+ *
+ * @property ownedCampaigns How many campaigns this identity owns and will delete; null when the
+ *   campaign list could not be loaded — the dialog then says "any campaigns you own" instead of a
+ *   number that might be wrong.
+ */
+data class DeletionPreview(val ownedCampaigns: Int?)
 
 data class IdentityUiState(
     val busy: Boolean = true,
@@ -78,6 +112,8 @@ data class IdentityUiState(
     val recoveryPhrase: List<String>? = null,
     /** `<pubkey>:<proof>` for this device to be pasted into an already-registered one. */
     val linkCode: String? = null,
+    /** Non-null while the delete confirmation is open. */
+    val deletion: DeletionPreview? = null,
     val notice: IdentityNotice? = null,
 ) {
     val hasIdentity: Boolean get() = keyId != null
@@ -93,6 +129,12 @@ data class IdentityUiState(
 class IdentityViewModel(
     private val identityManager: IdentityManager,
     private val repository: IdentityRepository,
+    private val files: IdentityFiles,
+    private val fileAccess: FileAccess,
+    private val preferences: RecoveryReminderStore,
+    private val campaigns: CampaignRepository,
+    /** PBKDF2 at 600 000 iterations is about a second of CPU — never on the main thread. */
+    private val cpu: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(IdentityUiState())
@@ -192,6 +234,8 @@ class IdentityViewModel(
     /** Reveals the 24 words. The caller is expected to have confirmed with the user first. */
     fun revealRecoveryPhrase() = launch {
         val phrase = identityManager.recoveryPhrase()
+        // Seeing the phrase is the point of the campaign reminder (T4); it need not ask again.
+        if (phrase != null) preferences.markRecoveryReminderDone()
         _state.value = _state.value.copy(
             recoveryPhrase = phrase,
             notice = if (phrase == null) IdentityNotice.NO_IDENTITY else null,
@@ -211,12 +255,15 @@ class IdentityViewModel(
      */
     fun restore(phrase: String) = launch {
         when (val result = identityManager.restore(phrase)) {
-            is MnemonicResult.Valid -> _state.value = IdentityUiState(
-                busy = false,
-                keyId = identityManager.current()?.keyId,
-                server = serverState(),
-                notice = IdentityNotice.PHRASE_RESTORED,
-            )
+            is MnemonicResult.Valid -> {
+                preferences.resetRecoveryReminder()
+                _state.value = IdentityUiState(
+                    busy = false,
+                    keyId = identityManager.current()?.keyId,
+                    server = serverState(),
+                    notice = IdentityNotice.PHRASE_RESTORED,
+                )
+            }
             is MnemonicResult.WrongLength ->
                 _state.value = _state.value.copy(notice = IdentityNotice.PHRASE_WRONG_LENGTH)
             is MnemonicResult.UnknownWord ->
@@ -232,7 +279,94 @@ class IdentityViewModel(
      */
     fun resetIdentity() = launch {
         identityManager.reset()
+        preferences.resetRecoveryReminder()
         _state.value = IdentityUiState(busy = false, notice = IdentityNotice.IDENTITY_RESET)
+    }
+
+    // --- identity file (§6.4, plan E4) ---------------------------------------------------------
+
+    /**
+     * Encrypts this identity under [password] and saves it as `sharecenter-identity-<date>.ctcid`.
+     * The screen has already shown the warning and checked the password twice.
+     */
+    fun exportFile(password: String) = launch {
+        val registered = _state.value.server as? ServerState.Registered
+        val nowMillis = currentTimeMillis()
+        val text = withContext(cpu) {
+            files.export(password, registered?.userId, registered?.displayName, nowMillis / 1000)
+        }
+        if (text == null) {
+            _state.value = _state.value.copy(notice = IdentityNotice.NO_IDENTITY)
+            return@launch
+        }
+        val saved = fileAccess.saveToDownloads(identityFileName(nowMillis), text)
+        if (saved.isSuccess) preferences.markRecoveryReminderDone()
+        _state.value = _state.value.copy(
+            notice = if (saved.isSuccess) IdentityNotice.FILE_EXPORTED else IdentityNotice.FILE_EXPORT_FAILED,
+        )
+    }
+
+    /**
+     * Reads the picked file and, if [password] opens it, **replaces** this install's identity.
+     * Destructive when an identity exists — the screen confirms that first.
+     */
+    fun importFile(uri: PlatformUri, password: String) = launch {
+        val text = fileAccess.readText(uri)
+        if (text == null) {
+            _state.value = _state.value.copy(notice = IdentityNotice.FILE_UNREADABLE)
+            return@launch
+        }
+        val notice = when (withContext(cpu) { files.import(text, password) }) {
+            is IdentityImportResult.Imported -> {
+                preferences.resetRecoveryReminder()
+                _state.value = IdentityUiState(
+                    busy = false,
+                    keyId = identityManager.current()?.keyId,
+                    // Asked, not taken from the file: the file's user id is only a label.
+                    server = serverState(),
+                )
+                IdentityNotice.FILE_IMPORTED
+            }
+            IdentityImportResult.WrongPassword -> IdentityNotice.FILE_WRONG_PASSWORD
+            IdentityImportResult.NotAnIdentityFile -> IdentityNotice.FILE_NOT_IDENTITY
+            IdentityImportResult.UnsupportedVersion -> IdentityNotice.FILE_UNSUPPORTED_VERSION
+            IdentityImportResult.Corrupt -> IdentityNotice.FILE_CORRUPT
+        }
+        _state.value = _state.value.copy(notice = notice)
+    }
+
+    // --- deletion (plan DEL2, DEL3) ------------------------------------------------------------
+
+    /** Opens the confirmation with what will be lost. Nothing is deleted yet. */
+    fun prepareDeletion() = launch {
+        val owned = when (val result = campaigns.list()) {
+            is Result.Success -> result.data.count { it.role == OWNER_ROLE }
+            is Result.Error -> null
+        }
+        _state.value = _state.value.copy(deletion = DeletionPreview(owned))
+    }
+
+    fun cancelDeletion() {
+        _state.value = _state.value.copy(deletion = null)
+    }
+
+    /**
+     * Deletes the identity on the server, then forgets the key here — in that order. If the server
+     * cannot be reached, nothing is deleted anywhere and the key stays.
+     *
+     * `401 unknown_key` counts as success: the server has no such identity (deleted from another
+     * device, or never registered), so there is nothing left to delete but the local key.
+     */
+    fun deleteIdentity() = launch {
+        val result = repository.deleteAccount()
+        val gone = result is Result.Success || (result is Result.Error && result.error.isCode("unknown_key"))
+        if (!gone) {
+            _state.value = _state.value.copy(deletion = null, notice = (result as Result.Error).notice())
+            return@launch
+        }
+        identityManager.reset()
+        preferences.resetRecoveryReminder()
+        _state.value = IdentityUiState(busy = false, notice = IdentityNotice.IDENTITY_DELETED)
     }
 
     fun consumeNotice() {
@@ -270,6 +404,7 @@ class IdentityViewModel(
 
     private companion object {
         const val LINK_CODE_SEPARATOR = ":"
+        const val OWNER_ROLE = "owner"
     }
 }
 
@@ -298,4 +433,14 @@ private fun Result.Error.notice(): IdentityNotice {
         client.status == 401 -> IdentityNotice.NOT_AUTHENTICATED
         else -> IdentityNotice.SERVER_ERROR
     }
+}
+
+/**
+ * `sharecenter-identity-2026-12-26.ctcid`. Dated, so exports from different days sit side by side;
+ * a second export on the same day replaces the first, which is the newer copy of the same identity.
+ */
+@OptIn(ExperimentalTime::class)
+internal fun identityFileName(epochMillis: Long): String {
+    val date = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
+    return "sharecenter-identity-$date.$IDENTITY_FILE_EXTENSION"
 }

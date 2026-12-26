@@ -25,7 +25,7 @@ class IdentityFileTest {
 
     /** Low iterations keep the suite fast; the default is covered once, below. */
     private fun codec(iterations: Int = 1000) =
-        IdentityFileCodec(symmetric, randomBytes = { JvmCryptoProvider().randomBytes(it) }, iterations = iterations)
+        IdentityFileCodec(symmetric, JvmCryptoProvider(), iterations = iterations)
 
     private val seed = ByteArray(32) { it.toByte() }
     private val password = "correct horse battery"

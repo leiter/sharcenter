@@ -2,7 +2,14 @@ package cut.the.crap.ui.content.settings.identity
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import cut.the.crap.fake.FakeCampaignRepository
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +25,7 @@ import cut.the.crap.data.rest.identity.IdentityRepository
 import cut.the.crap.platform.FlowNotifier
 import cut.the.crap.platform.Notifier
 import kotlinx.coroutines.runBlocking
+import cut.the.crap.fake.testIdentityViewModel
 import org.koin.compose.KoinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -52,7 +60,7 @@ class IdentityScreenTest {
             KoinApplication(application = { modules(notifierModule) }) {
                 IdentityScreen(
                     navController = rememberNavController(),
-                    viewModel = IdentityViewModel(manager, repository),
+                    viewModel = testIdentityViewModel(manager, repository),
                 )
             }
         }
@@ -76,7 +84,7 @@ class IdentityScreenTest {
                 KoinApplication(application = { modules(notifierModule) }) {
                     IdentityScreen(
                         navController = rememberNavController(),
-                        viewModel = IdentityViewModel(manager, repository),
+                        viewModel = testIdentityViewModel(manager, repository),
                     )
                 }
             }
@@ -106,7 +114,7 @@ class IdentityScreenTest {
             KoinApplication(application = { modules(notifierModule) }) {
                 IdentityScreen(
                     navController = rememberNavController(),
-                    viewModel = IdentityViewModel(manager, repository),
+                    viewModel = testIdentityViewModel(manager, repository),
                 )
             }
         }
@@ -130,7 +138,7 @@ class IdentityScreenTest {
             KoinApplication(application = { modules(notifierModule) }) {
                 IdentityScreen(
                     navController = rememberNavController(),
-                    viewModel = IdentityViewModel(manager, repository),
+                    viewModel = testIdentityViewModel(manager, repository),
                 )
             }
         }
@@ -146,5 +154,78 @@ class IdentityScreenTest {
         onNodeWithText("permanently unmanageable", substring = true).assertIsDisplayed()
         // Still there: confirming is a separate, deliberate tap.
         assert(runBlocking { manager.current() } != null)
+    }
+
+
+    // --- identity file and deletion (plan E4, DEL3) -------------------------------------------
+
+    private fun ComposeUiTest.showRegistered(campaigns: FakeCampaignRepository = FakeCampaignRepository()) {
+        val manager = IdentityManager(FakeIdentityKeyStore(), crypto)
+        runBlocking { manager.getOrCreate() }
+        val repository = FakeIdentityRepository.registered(FakeIdentityRepository.key("k1"))
+        setContent {
+            KoinApplication(application = { modules(notifierModule) }) {
+                IdentityScreen(
+                    navController = rememberNavController(),
+                    viewModel = testIdentityViewModel(manager, repository, campaigns = campaigns),
+                )
+            }
+        }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.inDialog(text: String) = onNode(hasText(text) and hasAnyAncestor(isDialog()))
+
+    @Test
+    fun `exporting needs the same long-enough password twice`() = runComposeUiTest {
+        showRegistered()
+
+        scrollTo("Export identity file")
+        onNodeWithText("Export identity file").performClick()
+        waitForIdle()
+        onNodeWithText("Export your identity?").assertIsDisplayed()
+
+        onNodeWithText("Password (at least 10 characters)").performTextInput("short")
+        onNodeWithText("Repeat password").performTextInput("short")
+        inDialog("Export identity file").assertIsNotEnabled()
+
+        onNodeWithText("Password (at least 10 characters)").performTextInput(" but now long")
+        onNodeWithText("The passwords do not match.").assertIsDisplayed()
+        inDialog("Export identity file").assertIsNotEnabled()
+
+        onNodeWithText("Repeat password").performTextInput(" but now long")
+        inDialog("Export identity file").assertIsEnabled()
+    }
+
+    @Test
+    fun `importing over an existing identity warns first`() = runComposeUiTest {
+        showRegistered()
+
+        scrollTo("Import identity file")
+        onNodeWithText("Import identity file").performClick()
+        waitForIdle()
+
+        onNodeWithText("Replace this identity?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `deleting names the owned campaigns and wants the word typed`() = runComposeUiTest {
+        val campaigns = FakeCampaignRepository(
+            summaries = listOf(FakeCampaignRepository.summary("mine", role = "owner")),
+        )
+        showRegistered(campaigns)
+
+        scrollTo("Delete identity")
+        onNodeWithText("Delete").performClick()
+        waitForIdle()
+
+        onNodeWithText("Delete your identity?").assertIsDisplayed()
+        onNodeWithText("1 campaign(s) you own", substring = true).assertIsDisplayed()
+        inDialog("Delete").assertIsNotEnabled()
+
+        onNodeWithText("Type DELETE to confirm").performTextInput("delete")
+        inDialog("Delete").assertIsNotEnabled()
+        onNodeWithText("Type DELETE to confirm").performTextReplacement("DELETE")
+        inDialog("Delete").assertIsEnabled()
     }
 }

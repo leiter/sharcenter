@@ -13,6 +13,16 @@ import okio.IOException
 const val IDENTITY_PREFERENCES_STORE = "identity_preferences"
 
 /**
+ * Whether the "save your recovery phrase" reminder is settled. An interface so view-model tests
+ * can use an in-memory fake: DataStore completes on its own I/O thread, outside a test scheduler.
+ */
+interface RecoveryReminderStore {
+    val recoveryReminderDone: Flow<Boolean>
+    suspend fun markRecoveryReminderDone()
+    suspend fun resetRecoveryReminder()
+}
+
+/**
  * Device-local facts about the identity that are not key material.
  *
  * Only one so far: whether the "save your recovery phrase" reminder is settled — because the user
@@ -22,19 +32,19 @@ const val IDENTITY_PREFERENCES_STORE = "identity_preferences"
  */
 class IdentityPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
-) {
-    val recoveryReminderDone: Flow<Boolean> = dataStore.data
+) : RecoveryReminderStore {
+    override val recoveryReminderDone: Flow<Boolean> = dataStore.data
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
         .map { prefs -> prefs[RECOVERY_REMINDER_DONE] ?: false }
 
-    suspend fun markRecoveryReminderDone() {
+    override suspend fun markRecoveryReminderDone() {
         dataStore.edit { it[RECOVERY_REMINDER_DONE] = true }
     }
 
     /** A new identity is a new secret to save: ask again after a reset, restore or import. */
-    suspend fun resetRecoveryReminder() {
+    override suspend fun resetRecoveryReminder() {
         dataStore.edit { it.remove(RECOVERY_REMINDER_DONE) }
     }
 

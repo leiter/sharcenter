@@ -67,6 +67,9 @@ class KoinGraphTest {
                 // No other definition constructor-injects a raw String/Boolean, so nothing real is hidden.
                 String::class,
                 Boolean::class,
+                // IdentityFileCodec's iteration count has a Kotlin default (600 000), which verify()
+                // cannot see; no definition constructor-injects a raw Int otherwise.
+                Int::class,
                 // Built from CampaignHiddenPostsRepository inside ReminderDispatcher's factory
                 // lambda, not resolved via get() — same shape as the dispatcher params above.
                 HiddenPostKeys::class,

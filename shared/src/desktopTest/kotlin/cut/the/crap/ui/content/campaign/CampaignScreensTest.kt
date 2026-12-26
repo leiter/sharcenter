@@ -32,6 +32,7 @@ import cut.the.crap.identity.IdentityGate
 import cut.the.crap.identity.IdentityManager
 import cut.the.crap.platform.JvmCryptoProvider
 import cut.the.crap.data.preferences.IdentityPreferencesRepository
+import cut.the.crap.data.preferences.RecoveryReminderStore
 import cut.the.crap.data.rest.AppError
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -206,7 +207,7 @@ class CampaignScreensTest {
         single<CampaignRepository> { repository }
         single<FileAccess> { NoOpFileAccess() }
         single { AppConfig(apiBaseUrl = "https://example.test", campaignBaseUrl = "https://example.test") }
-        single { preferences }
+        single<RecoveryReminderStore> { preferences }
         if (keyStore != null) {
             single { IdentityManager(keyStore, JvmCryptoProvider()) }
             single { IdentityGate(get(), identityRepository) }

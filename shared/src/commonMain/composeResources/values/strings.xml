@@ -719,6 +719,36 @@ The server stores a random user ID, this device's public key and, if you enter o
     <string name="identity_notice_not_authenticated">The server did not accept this device's key.</string>
     <string name="identity_notice_network">Could not reach the server.</string>
     <string name="identity_notice_server">The server could not handle that. Try again later.</string>
+    <string name="identity_file_section">Identity file</string>
+    <string name="identity_file_body">Save this identity as a password-protected file, or load one saved on another device.</string>
+    <string name="identity_file_export">Export identity file</string>
+    <string name="identity_file_import">Import identity file</string>
+    <string name="identity_file_export_title">Export your identity?</string>
+    <string name="identity_file_export_body">Anyone with this file and its password can act as you. Keep both private, and choose a password you will remember — nobody can recover it.</string>
+    <string name="identity_file_password">Password (at least %1$d characters)</string>
+    <string name="identity_file_password_repeat">Repeat password</string>
+    <string name="identity_file_password_mismatch">The passwords do not match.</string>
+    <string name="identity_file_import_title">Import an identity file</string>
+    <string name="identity_file_import_password">Password of the file</string>
+    <string name="identity_file_replace_title">Replace this identity?</string>
+    <string name="identity_file_replace_body">The identity on this device will be replaced by the one in the file. If you have not saved the current one (recovery phrase or identity file), it is gone for good.</string>
+    <string name="identity_file_choose">Choose file</string>
+    <string name="identity_notice_file_exported">Identity file saved</string>
+    <string name="identity_notice_file_export_failed">Could not save the identity file.</string>
+    <string name="identity_notice_file_imported">Identity imported</string>
+    <string name="identity_notice_file_unreadable">Could not read that file.</string>
+    <string name="identity_notice_file_wrong_password">Wrong password — or the file was changed.</string>
+    <string name="identity_notice_file_not_identity">That is not an identity file.</string>
+    <string name="identity_notice_file_unsupported">That file was made by a newer version of the app. Update the app and try again.</string>
+    <string name="identity_notice_file_corrupt">That identity file is damaged.</string>
+    <string name="identity_delete_section">Delete identity</string>
+    <string name="identity_delete_body">Removes this identity from the server: your user ID, display name, every linked device and the campaigns you own. Unlike Reset, this cannot be undone with the recovery phrase.</string>
+    <string name="identity_delete">Delete</string>
+    <string name="identity_delete_title">Delete your identity?</string>
+    <string name="identity_delete_body_count">This deletes your identity on the server, on every device, and %1$d campaign(s) you own. Campaigns you joined stay for their other members.</string>
+    <string name="identity_delete_body_unknown">This deletes your identity on the server, on every device, and any campaigns you own. Campaigns you joined stay for their other members.</string>
+    <string name="identity_delete_type">Type DELETE to confirm</string>
+    <string name="identity_notice_deleted">Identity deleted</string>
 
     <!-- Action reminders (doc/ACTION_REMINDER_SPEC.md) -->
     <string name="reminder_notification_title">Your campaign post is ready (%1$s)</string>

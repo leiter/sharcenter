@@ -39,7 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import cut.the.crap.data.preferences.IdentityPreferencesRepository
+import cut.the.crap.data.preferences.RecoveryReminderStore
 import cut.the.crap.data.rest.campaign.CampaignRepositoryImpl
 import cut.the.crap.platform.ReminderScheduler
 import cut.the.crap.reminder.ACTION_REMINDERS_ROUTE
@@ -103,7 +103,7 @@ fun CampaignTabsScreen(
     // Create and join need a signed request. Where no identity can exist (iOS until it has a key
     // store), both are hidden rather than offered and doomed to a 401.
     val gate = rememberIdentityGate()
-    val identityPreferences: IdentityPreferencesRepository = koinInject()
+    val identityPreferences: RecoveryReminderStore = koinInject()
     // The action waiting for the consent dialog: set when a device without a key taps create/join.
     var awaitingConsent by remember { mutableStateOf<CampaignAction?>(null) }
     var showRecoveryReminder by remember { mutableStateOf(false) }
