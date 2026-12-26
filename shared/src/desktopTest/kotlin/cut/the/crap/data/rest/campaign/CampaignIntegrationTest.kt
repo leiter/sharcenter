@@ -42,7 +42,6 @@ class CampaignIntegrationTest {
         val config = AppConfig(
             apiBaseUrl = "http://127.0.0.1:1",
             campaignBaseUrl = baseUrl!!,
-            isDebug = false,
         )
         val manager = IdentityManager(FakeIdentityKeyStore(), JvmCryptoProvider())
         val client = HttpClient(OkHttp) {
@@ -88,7 +87,7 @@ class CampaignIntegrationTest {
         assertEquals("abu-safiya", campaign.id)
         assertTrue(campaign.displayTitle.isNotBlank())
         // locateUrl, country.url and a contact url: parsed since the first version, never opened.
-        assertTrue(campaign.locateUrl!!.endsWith("/abu-safiya/locate"))
+        assertTrue(campaign.locateUrl!!.endsWith("/abu-safiya"))
         assertTrue(campaign.countries.all { it.url.isNotBlank() })
         val withContacts = campaign.countriesWithContacts
         assertTrue(withContacts.isNotEmpty(), "the parliament flag must now have a destination")

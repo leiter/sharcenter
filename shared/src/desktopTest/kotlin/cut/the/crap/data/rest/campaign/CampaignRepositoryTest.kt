@@ -17,6 +17,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,7 +30,6 @@ class CampaignRepositoryTest {
     private val config = AppConfig(
         apiBaseUrl = "http://jobs.invalid",
         campaignBaseUrl = "https://campaign.invalid/",
-        isDebug = false,
     )
 
     /** Trimmed from the live endpoint: a single-language country, a bilingual one, and an empty one. */
@@ -37,7 +37,7 @@ class CampaignRepositoryTest {
         {
           "campaign": "abu-safiya",
           "version": 1,
-          "locateUrl": "https://cutthecrap.link/abu-safiya/locate",
+          "locateUrl": "https://cutthecrap.link/abu-safiya",
           "countries": [
             {
               "code": "de", "name": "Deutschland", "flag": "🇩🇪",
@@ -105,7 +105,7 @@ class CampaignRepositoryTest {
         assertTrue(result is Result.Success)
         val campaign = (result as Result.Success).data
         assertEquals("abu-safiya", campaign.name)
-        assertEquals("https://cutthecrap.link/abu-safiya/locate", campaign.locateUrl)
+        assertEquals("https://cutthecrap.link/abu-safiya", campaign.locateUrl)
         assertEquals(listOf("de", "lu", "xx"), campaign.countries.map { it.countryCode })
 
         val de = campaign.countries.first()
@@ -195,7 +195,9 @@ class CampaignRepositoryTest {
         val it = campaign.countries.single { it.countryCode == "it" }
         assertEquals(1, it.postCount)
         assertEquals(3, it.variantCount)
-        assertTrue(it.postsForVariant(0).single().text.contains("cutthecrap.link/it/abu-safiya"))
+        val italianPost = it.postsForVariant(0).single().text
+        assertTrue(italianPost.contains("https://cutthecrap.link/abu-safiya"))
+        assertFalse(italianPost.contains("/it/abu-safiya"))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package cut.the.crap.intent
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,5 +116,82 @@ class ShareUrlTest {
     @Test
     fun `extractTweetId returns the input unchanged when it is not a status url`() {
         assertEquals("https://example.com/a", "https://example.com/a".extractTweetId())
+    }
+
+    // --- Replying to and quoting whatever was shared in -------------------------------------
+    //
+    // The share flow hands these a raw URL straight off X's share sheet, so what matters is that
+    // a real post link becomes a *native* reply or quote rather than quietly degrading to a plain
+    // tweet with a link attached — the degradation is correct for a non-tweet and wrong for a
+    // tweet, and the two differ only by this parsing.
+
+    @Test
+    fun `a twitter dot com status url still yields its id`() {
+        // Old clients, cached links and some "copy link" buttons still mint twitter.com.
+        assertEquals("123", "https://twitter.com/someone/status/123".tweetIdOrNull())
+    }
+
+    @Test
+    fun `the handle-less i-slash-status form yields its id`() {
+        assertEquals("123", "https://x.com/i/status/123".tweetIdOrNull())
+    }
+
+    @Test
+    fun `a status url with a query string yields its id`() {
+        assertEquals("123", "https://x.com/someone/status/123?s=20&t=abc".tweetIdOrNull())
+    }
+
+    @Test
+    fun `tweetIdOrNull answers null for a non-tweet`() {
+        assertNull("https://example.com/a".tweetIdOrNull())
+        assertNull("https://x.com/someone".tweetIdOrNull())
+        assertNull("".tweetIdOrNull())
+    }
+
+    @Test
+    fun `commenting on a tweet link replies under that tweet`() {
+        assertEquals(
+            "https://twitter.com/intent/tweet?in_reply_to=123&text=our%20text",
+            TwitterIntent.commentOn("https://x.com/someone/status/123", "our text").url,
+        )
+    }
+
+    @Test
+    fun `commenting on anything else posts a tweet carrying the link`() {
+        assertEquals(
+            "https://twitter.com/intent/tweet" +
+                "?text=our%20text" +
+                "&url=https%3A%2F%2Fexample.com%2Fa",
+            TwitterIntent.commentOn("https://example.com/a", "our text").url,
+        )
+    }
+
+    @Test
+    fun `quoting a tweet link quotes that tweet`() {
+        assertEquals(
+            "https://twitter.com/intent/tweet" +
+                "?text=our%20text" +
+                "&url=https%3A%2F%2Fx.com%2Fi%2Fstatus%2F123",
+            TwitterIntent.quote("https://x.com/someone/status/123", "our text").url,
+        )
+    }
+
+    @Test
+    fun `quoting anything else falls back to the link-carrying tweet`() {
+        assertEquals(
+            TwitterIntent.PostTweet("our text", "https://example.com/a").url,
+            TwitterIntent.quote("https://example.com/a", "our text").url,
+        )
+    }
+
+    @Test
+    fun `campaign text with hashtags and a link survives into a reply`() {
+        // What a real campaign post looks like: the app never templates it, so whatever the
+        // campaign shipped has to arrive intact — '#' and '://' included.
+        val post = "Freiheit für Dr. Abu Safiya! https://cutthecrap.link/de/abu-safiya #FreeAbuSafiya"
+        val url = TwitterIntent.commentOn("https://x.com/someone/status/123", post).url
+        assertTrue(url.startsWith("https://twitter.com/intent/tweet?in_reply_to=123&text="))
+        assertTrue("hashtag must be escaped, not dropped: $url", url.contains("%23FreeAbuSafiya"))
+        assertTrue("campaign link must survive: $url", url.contains("https%3A%2F%2Fcutthecrap.link"))
     }
 }

@@ -117,6 +117,9 @@ kotlin {
             // only an :app dependency until WP7 moved App()/the screens into commonMain — the klib
             // was on the compile classpath transitively, so this only surfaced at *link* time.
             api(libs.lifecycle.viewmodel.compose)
+            // LifecycleResumeEffect: the reminder screen re-checks the notification permission
+            // when the user comes back from the system settings.
+            implementation(libs.lifecycle.runtime.compose)
             api(libs.koin.core)
             api(libs.koin.core.viewmodel)
             api(libs.koin.compose.viewmodel)
@@ -135,6 +138,8 @@ kotlin {
             // The FilePicker actual registers an activity-result contract; that lives here,
             // not in Compose itself.
             implementation(libs.androidx.activity.compose)
+            // Background dispatch of action reminders (doc/ACTION_REMINDER_SPEC.md §5.2).
+            implementation(libs.androidx.work.runtime.ktx)
         }
         val desktopMain by getting {
             dependencies {
@@ -191,6 +196,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        buildConfig = true
     }
 }
 

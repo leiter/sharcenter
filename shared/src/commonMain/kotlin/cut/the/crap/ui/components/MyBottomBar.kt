@@ -18,6 +18,7 @@ fun BottomNavigationBar(navController: NavController) {
     val items = listOf(
         Screen.Home,
         Screen.Search,
+        Screen.Campaigns,
         Screen.Profile
     )
 

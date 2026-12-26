@@ -27,7 +27,7 @@ class CampaignDetailViewModelTest {
     private val campaign = Campaign(
         name = "abu-safiya",
         version = 3,
-        locateUrl = "https://cutthecrap.link/abu-safiya/locate",
+        locateUrl = "https://cutthecrap.link/abu-safiya",
         id = "abu-safiya",
         title = "Freiheit für Dr. Hussam Abu Safiya",
         role = "member",

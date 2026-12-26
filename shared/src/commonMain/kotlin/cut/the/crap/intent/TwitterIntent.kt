@@ -8,8 +8,12 @@ private const val TWITTER_BASE_URL: String = "https://twitter.com/intent/"
 private const val URL_PATTERN = "\\b((https?|ftp)://|www\\.)[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]"
 private val urlRegex = Regex(URL_PATTERN, RegexOption.IGNORE_CASE)
 
-// Regex pattern to match Twitter/X URLs and extract the tweet ID
-private const val TWEET_ID_PATTERN = "x\\.com/\\w+/status/(\\d+)"
+// Regex pattern to match Twitter/X URLs and extract the tweet ID.
+// Both hosts: X renamed itself but twitter.com links are still minted by old clients, by
+// "copy link" on some platforms, and by anything that cached a pre-rename URL. Matching only
+// x.com made those fall back to a plain tweet instead of a reply/quote. Any single path segment
+// is allowed before /status/ so the handle-less /i/status/<id> form matches too.
+private const val TWEET_ID_PATTERN = "(?:x|twitter)\\.com/[^/\\s]+/status/(\\d+)"
 private val tweetIdRegex = Regex(TWEET_ID_PATTERN, RegexOption.IGNORE_CASE)
 
 /**
@@ -94,6 +98,32 @@ sealed interface TwitterIntent {
         override val url: String =
             "${TWITTER_BASE_URL}tweet?in_reply_to=${tweetId.urlEncode()}&text=${replyText.urlEncode()}"
     }
+
+    companion object {
+        /**
+         * Comment on whatever [link] points at, with [text] already written.
+         *
+         * A tweet link becomes a native [Reply] under that tweet; anything else becomes a
+         * [PostTweet] carrying the link as its attachment, which is the closest X offers to
+         * commenting on a page. Callers therefore never have to branch on "is this a tweet" —
+         * that question is answered here, once.
+         */
+        fun commentOn(link: String, text: String): TwitterIntent =
+            link.tweetIdOrNull()
+                ?.let { Reply(tweetId = it, replyText = text) }
+                ?: PostTweet(text = text, prominentUrl = link)
+
+        /**
+         * Quote whatever [link] points at, with [text] already written.
+         *
+         * A tweet link becomes a native [QuoteTweet]; anything else falls back to the same
+         * link-attachment tweet as [commentOn], since there is nothing to quote.
+         */
+        fun quote(link: String, text: String): TwitterIntent =
+            link.tweetIdOrNull()
+                ?.let { QuoteTweet(tweetId = it, comment = text) }
+                ?: PostTweet(text = text, prominentUrl = link)
+    }
 }
 
 /**
@@ -105,14 +135,21 @@ fun String.extractUrls(): List<String> {
 }
 
 /**
+ * The tweet id this string denotes, or null when it denotes no tweet at all.
+ *
+ * Accepts a bare id (all digits) or a status URL on either host. Prefer this to
+ * [extractTweetId] at a call site that has to decide *whether* something is a tweet: that one
+ * answers "not a tweet" by handing back the input, which every caller then has to re-test with
+ * the same two-part condition (`id != input && id.all { it.isDigit() }`). Getting half of that
+ * condition wrong silently posts a reply to nothing.
+ */
+fun String.tweetIdOrNull(): String? {
+    if (isNotEmpty() && all { it.isDigit() }) return this
+    return tweetIdRegex.find(this)?.groups?.get(1)?.value
+}
+
+/**
  * Extract tweet ID from a Twitter/X URL or return the string if it's already a tweet ID.
  * @return The extracted tweet ID, or the original string if no ID found
  */
-fun String.extractTweetId(): String {
-    // If the string is already all digits, return it as-is
-    if (this.toCharArray().all { it.isDigit() }) return this
-
-    // Try to extract from URL pattern
-    val matchResult = tweetIdRegex.find(this)
-    return matchResult?.groups?.get(1)?.value ?: this
-}
+fun String.extractTweetId(): String = tweetIdOrNull() ?: this

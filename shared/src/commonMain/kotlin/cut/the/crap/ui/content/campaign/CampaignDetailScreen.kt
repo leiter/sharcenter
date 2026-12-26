@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import cut.the.crap.data.rest.Result
@@ -62,6 +63,8 @@ import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.action_back
 import cut.the.crap.shared.resources.campaign_create_dialog_pick_file
 import cut.the.crap.shared.resources.campaign_create_posts_cd
+import cut.the.crap.shared.resources.campaign_country_search_empty
+import cut.the.crap.shared.resources.campaign_country_search_hint
 import cut.the.crap.shared.resources.campaign_detail_countries
 import cut.the.crap.shared.resources.campaign_detail_disabled_body
 import cut.the.crap.shared.resources.campaign_detail_disabled_title
@@ -94,8 +97,16 @@ import cut.the.crap.shared.resources.campaign_parliament_badge
 import cut.the.crap.shared.resources.dialog_cancel
 import cut.the.crap.shared.resources.share_edit_dialog_save
 import cut.the.crap.ui.components.BottomNavigationBar
+import cut.the.crap.ui.components.SearchField
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Search
+import cut.the.crap.data.rest.campaign.CampaignRepositoryImpl
+import cut.the.crap.platform.ReminderScheduler
+import cut.the.crap.reminder.ACTION_REMINDERS_ROUTE
+import cut.the.crap.shared.resources.reminders_open_cd
+import cut.the.crap.shared.resources.search_cd_search
 import org.koin.compose.koinInject
 
 /**
@@ -114,13 +125,28 @@ fun CampaignDetailScreen(
     viewModel: CampaignDetailViewModel,
 ) {
     val state by viewModel.state.collectAsState()
-    val urlOpener: UrlOpener = koinInject()
+    val reminderScheduler: ReminderScheduler = koinInject()
     val campaign = state.campaign
+    var countryQuery by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(campaign?.displayTitle ?: campaignId) },
+                // Searching replaces the title: a real title plus a width-greedy action
+                // measures the bar at 252dp instead of 64dp. See SearchField.
+                title = {
+                    if (searchExpanded) {
+                        SearchField(
+                            query = countryQuery,
+                            onQueryChanged = { countryQuery = it },
+                            onClose = { searchExpanded = false; countryQuery = "" },
+                            placeHolder = stringResource(Res.string.campaign_country_search_hint),
+                        )
+                    } else {
+                        Text(campaign?.displayTitle ?: campaignId)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
@@ -130,11 +156,32 @@ fun CampaignDetailScreen(
                     }
                 },
                 actions = {
-                    if (campaign != null && campaign.countriesWithPosts.isNotEmpty()) {
+                    // Reminders are made from the bundled campaign only for now (spec R9), and not
+                    // at all where the platform cannot run them.
+                    if (reminderScheduler.isSupported && !searchExpanded &&
+                        campaignId == CampaignRepositoryImpl.BUNDLED_CAMPAIGN_ID
+                    ) {
+                        IconButton(onClick = { navController.navigate(ACTION_REMINDERS_ROUTE) }) {
+                            Icon(
+                                imageVector = Icons.Filled.NotificationsActive,
+                                contentDescription = stringResource(Res.string.reminders_open_cd),
+                            )
+                        }
+                    }
+                    if (campaign != null && !searchExpanded && campaign.countriesWithPosts.isNotEmpty()) {
                         IconButton(onClick = { navController.navigate("campaign_composer/$campaignId") }) {
                             Icon(
                                 imageVector = Icons.Filled.Campaign,
                                 contentDescription = stringResource(Res.string.campaign_create_posts_cd),
+                            )
+                        }
+                    }
+                    // Finding one country among sixty, without scrolling to it.
+                    if (!searchExpanded) {
+                        IconButton(onClick = { searchExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = stringResource(Res.string.search_cd_search),
                             )
                         }
                     }
@@ -146,29 +193,61 @@ fun CampaignDetailScreen(
         },
         bottomBar = { BottomNavigationBar(navController = navController) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        CampaignDetailContent(
+            campaignId = campaignId,
+            viewModel = viewModel,
+            navController = navController,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            countryQuery = countryQuery,
+        )
+    }
+}
 
-            when {
-                state.isDisabled -> Message(
-                    title = stringResource(Res.string.campaign_detail_disabled_title),
-                    body = stringResource(Res.string.campaign_detail_disabled_body),
-                    onRetry = null,
-                )
+/**
+ * One campaign's content without any chrome of its own — no Scaffold, no top bar, no bottom bar.
+ *
+ * Split out of [CampaignDetailScreen] so the same body can be a page of the Campaigns tab's pager
+ * ([CampaignTabsScreen]), where the tab row and the bottom bar belong to the host and only the
+ * content changes per campaign. The route-level [CampaignDetailScreen] is the other caller and
+ * still brings its own Scaffold.
+ */
+@Composable
+internal fun CampaignDetailContent(
+    campaignId: String,
+    viewModel: CampaignDetailViewModel,
+    navController: NavHostController,
+    modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp,
+    countryQuery: String = "",
+) {
+    val state by viewModel.state.collectAsState()
+    val urlOpener: UrlOpener = koinInject()
+    val campaign = state.campaign
 
-                campaign == null && state.error != null -> Message(
-                    title = stringResource(Res.string.campaign_detail_failed),
-                    body = null,
-                    onRetry = { viewModel.load(forceRefresh = true) },
-                )
+    Column(modifier) {
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-                campaign != null -> Body(
-                    campaign, campaignId, navController, urlOpener,
-                    onChanged = { viewModel.load(forceRefresh = true) },
-                )
+        when {
+            state.isDisabled -> Message(
+                title = stringResource(Res.string.campaign_detail_disabled_title),
+                body = stringResource(Res.string.campaign_detail_disabled_body),
+                onRetry = null,
+            )
 
-                else -> Box(Modifier.fillMaxSize())
-            }
+            campaign == null && state.error != null -> Message(
+                title = stringResource(Res.string.campaign_detail_failed),
+                body = null,
+                onRetry = { viewModel.load(forceRefresh = true) },
+            )
+
+            campaign != null -> Body(
+                campaign, campaignId, navController, urlOpener,
+                onChanged = { viewModel.load(forceRefresh = true) },
+                bottomContentPadding = bottomContentPadding,
+                countryQuery = countryQuery,
+            )
+
+            else -> Box(Modifier.fillMaxSize())
         }
     }
 }
@@ -180,18 +259,29 @@ private fun Body(
     navController: NavHostController,
     urlOpener: UrlOpener,
     onChanged: () -> Unit,
+    bottomContentPadding: Dp = 0.dp,
+    countryQuery: String = "",
 ) {
     var filter by remember { mutableStateOf(CountryFilter.ALL) }
     var sort by remember { mutableStateOf(CountrySort.REGISTRY) }
-    val visibleCountries = remember(campaign, filter, sort) {
-        campaign.countries.applyFilter(filter).applySort(sort)
+    // Search first, then the chips: the chips' counts then describe what they would leave *of the
+    // search*, which is the only reading that stays truthful while a query is typed.
+    val searchedCountries = remember(campaign, countryQuery) {
+        campaign.countries.applySearch(countryQuery)
+    }
+    val visibleCountries = remember(searchedCountries, filter, sort) {
+        searchedCountries.applyFilter(filter).applySort(sort)
     }
     val onFilter: (CountryFilter) -> Unit = { filter = it }
     val onSort: (CountrySort) -> Unit = { sort = it }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        // Extra room at the end for a host that floats something over the content — the
+        // Campaigns tab's create FAB would otherwise sit on top of the last country row.
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + bottomContentPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         campaign.description?.takeIf { it.isNotBlank() }?.let { description ->
@@ -208,50 +298,56 @@ private fun Body(
 
         // "Find my country": the geolocating entry point. Parsed since the first version of the
         // payload, never once opened.
-        campaign.locateUrl?.takeIf { it.isNotBlank() }?.let { locateUrl ->
-            item {
-                OutlinedButton(
-                    onClick = { urlOpener.open(locateUrl) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(Res.string.campaign_detail_locate)) }
-            }
-        }
+//        campaign.locateUrl?.takeIf { it.isNotBlank() }?.let { locateUrl ->
+//            item {
+//                OutlinedButton(
+//                    onClick = { urlOpener.open(locateUrl) },
+//                    modifier = Modifier.fillMaxWidth(),
+//                ) { Text(stringResource(Res.string.campaign_detail_locate)) }
+//            }
+//        }
 
-        if (campaign.countriesWithPosts.isNotEmpty()) {
-            item {
-                LaneCard(
-                    title = stringResource(Res.string.campaign_detail_publish),
-                    body = stringResource(Res.string.campaign_detail_publish_desc),
-                    action = stringResource(Res.string.campaign_detail_publish),
-                    onAction = { navController.navigate("campaign_composer/$campaignId") },
-                )
-            }
-        }
+//        if (campaign.countriesWithPosts.isNotEmpty()) {
+//            item {
+//                LaneCard(
+//                    title = stringResource(Res.string.campaign_detail_publish),
+//                    body = stringResource(Res.string.campaign_detail_publish_desc),
+//                    action = stringResource(Res.string.campaign_detail_publish),
+//                    onAction = { navController.navigate("campaign_composer/$campaignId") },
+//                )
+//            }
+//        }
 
-        if (campaign.countriesWithContacts.isNotEmpty()) {
-            item {
-                LaneCard(
-                    title = stringResource(Res.string.campaign_detail_reach_out),
-                    body = stringResource(Res.string.campaign_detail_reach_out_desc),
-                    action = null,
-                    onAction = null,
-                )
-            }
-        }
+//        if (campaign.countriesWithContacts.isNotEmpty()) {
+//            item {
+//                LaneCard(
+//                    title = stringResource(Res.string.campaign_detail_reach_out),
+//                    body = stringResource(Res.string.campaign_detail_reach_out_desc),
+//                    action = null,
+//                    onAction = null,
+//                )
+//            }
+//        }
 
-        item {
-            Text(
-                stringResource(Res.string.campaign_detail_countries),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
+//
 
         // The filter and sort chips come over from the old country screen. Forty-two countries is
         // too many to scan, and "parliament action" as a filter finally selects for something the
         // user can act on rather than for a decorative chip.
-        item { CountryFilterChips(campaign.countries, filter, onFilter) }
+        item { CountryFilterChips(searchedCountries, filter, onFilter) }
         item { CountrySortChips(sort, onSort) }
+
+        // A query that matches nothing must say so: an empty stretch under a full-looking screen
+        // reads as a broken list, not as an answer.
+        if (visibleCountries.isEmpty() && countryQuery.isNotBlank()) {
+            item {
+                Text(
+                    stringResource(Res.string.campaign_country_search_empty, countryQuery),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         items(visibleCountries, key = { it.countryCode }) { country ->
             CountryRow(country, urlOpener)

@@ -4,7 +4,6 @@ import androidx.navigation.NavHostController
 import cut.the.crap.data.backup.BackupManager
 import cut.the.crap.intent.FacebookIntent
 import cut.the.crap.intent.TwitterIntent
-import cut.the.crap.intent.extractTweetId
 import cut.the.crap.platform.AppRestarter
 import cut.the.crap.platform.Clipboard
 import cut.the.crap.platform.NotificationDuration
@@ -167,48 +166,16 @@ fun handleAction(
             // Close the dialog first (better UX - dialog closes before leaving screen)
             linksViewModel.consumeAction(action)
 
-            // For comments, extract tweet ID to reply directly if it's a Twitter/X URL
-            val tweetId = action.item.link.extractTweetId()
-
-            val twitterIntent = if (tweetId != action.item.link && tweetId.all { it.isDigit() }) {
-                // Successfully extracted tweet ID - use Reply to comment on the tweet
-                TwitterIntent.Reply(
-                    tweetId = tweetId,
-                    replyText = action.comment
-                )
-            } else {
-                // Not a tweet URL - post as regular tweet with the link as preview
-                TwitterIntent.PostTweet(
-                    text = action.comment,
-                    prominentUrl = action.item.link
-                )
-            }
-
-            urlOpener.open(twitterIntent.url)
+            // A native reply under the tweet when the link is one, a tweet carrying the link
+            // otherwise — TwitterIntent.commentOn decides, so the share flow and this one agree.
+            urlOpener.open(TwitterIntent.commentOn(action.item.link, action.comment).url)
         }
 
         is ContentLinkAction.CreateQuote -> {
             // Close the dialog first (better UX - dialog closes before leaving screen)
             linksViewModel.consumeAction(action)
 
-            // For quotes, extract tweet ID and use QuoteTweet if it's a Twitter/X URL
-            val tweetId = action.item.link.extractTweetId()
-
-            val twitterIntent = if (tweetId != action.item.link && tweetId.all { it.isDigit() }) {
-                // Successfully extracted tweet ID - use native quote tweet
-                TwitterIntent.QuoteTweet(
-                    tweetId = tweetId,
-                    comment = action.quote
-                )
-            } else {
-                // Not a tweet URL or extraction failed - post as regular tweet with link
-                TwitterIntent.PostTweet(
-                    text = action.quote,
-                    prominentUrl = action.item.link
-                )
-            }
-
-            urlOpener.open(twitterIntent.url)
+            urlOpener.open(TwitterIntent.quote(action.item.link, action.quote).url)
         }
 
         // Route to appropriate ViewModel

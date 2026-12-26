@@ -34,6 +34,7 @@
     <string name="screen_posts">Posts</string>
     <string name="screen_links">Links</string>
     <string name="screen_profile">Profile</string>
+    <string name="screen_campaigns">Campaigns</string>
 
     <!-- Date Filter -->
     <string name="date_filter_title">Date Filter</string>
@@ -137,6 +138,10 @@
     <string name="share_edit_dialog_campaign_picker_empty">No campaign posts available</string>
     <string name="share_edit_dialog_save">Save</string>
     <string name="share_edit_dialog_cancel">Cancel</string>
+    <string name="share_edit_dialog_comment_on_x">Reply on X</string>
+    <string name="share_edit_dialog_quote_on_x">Quote on X</string>
+    <string name="campaign_picker_back_to_countries">Back to countries</string>
+    <string name="campaign_picker_last_used">Last used</string>
 
     <!-- Date Range Presets -->
     <string name="date_range_preset_7_days">7 Days</string>
@@ -260,6 +265,7 @@
     <string name="campaign_badge_owner">You own this</string>
     <string name="campaign_badge_member">Joined</string>
     <string name="campaign_list_counts">%1$d countries · %2$d posts</string>
+    <string name="campaign_tabs_cd">Pick a campaign</string>
     <string name="campaign_list_contacts">%1$d contact actions</string>
     <string name="campaign_detail_locate">Find my country</string>
     <string name="campaign_detail_publish">Publish</string>
@@ -324,6 +330,8 @@
     <string name="campaign_variant">Variant %1$d</string>
     <string name="campaign_sort_label">Sort:</string>
     <string name="campaign_filter_chip">%1$s (%2$d)</string>
+    <string name="campaign_country_search_hint">Find a country</string>
+    <string name="campaign_country_search_empty">No country matches “%1$s”.</string>
     <!-- Filter labels -->
     <string name="campaign_filter_none">All countries</string>
     <string name="campaign_filter_with_posts">With posts</string>
@@ -383,6 +391,10 @@
     <plurals name="chars">
         <item quantity="one">%1$d char</item>
         <item quantity="other">%1$d chars</item>
+    </plurals>
+    <plurals name="campaign_picker_country_posts">
+        <item quantity="one">%1$d post</item>
+        <item quantity="other">%1$d posts</item>
     </plurals>
     <plurals name="campaign_drafts_created">
         <item quantity="one">Created %1$d draft</item>
@@ -447,6 +459,13 @@
     <string name="links_cd_filtered">Filtered</string>
     <string name="links_cd_selected">Selected</string>
 
+    <!-- Add link dialog (manual entry — paste a link the share sheet never saw) -->
+    <string name="links_add_link_title">Add link</string>
+    <string name="links_add_link_field">Link</string>
+    <string name="links_add_link_placeholder">Paste or type a link…</string>
+    <string name="links_add_link_save">Save</string>
+    <string name="links_add_link_cd">Add link</string>
+
     <!-- Comment/Quote dialog -->
     <string name="links_comment_quote_title">Comment or Quote</string>
     <string name="links_comment_quote_label">Your comment or quote</string>
@@ -506,6 +525,8 @@
 
     <!-- Shared components -->
     <string name="search_cd_search">Search</string>
+    <string name="search_cd_clear">Clear search</string>
+    <string name="search_cd_close">Close search</string>
     <string name="speed_dial_cd">Speed Dial</string>
     <string name="keyword_cd_settings">Settings</string>
     <string name="keyword_cd_clear_search">Clear search</string>
@@ -683,4 +704,64 @@
     <string name="identity_notice_not_authenticated">The server did not accept this device's key.</string>
     <string name="identity_notice_network">Could not reach the server.</string>
     <string name="identity_notice_server">The server could not handle that. Try again later.</string>
+
+    <!-- Action reminders (doc/ACTION_REMINDER_SPEC.md) -->
+    <string name="reminder_notification_title">Your campaign post is ready (%1$s)</string>
+    <string name="reminder_channel_name">Campaign reminders</string>
+    <string name="reminder_channel_description">Reminders to publish a prepared campaign post at the times you chose.</string>
+    <string name="reminder_action_post_x">Post on X</string>
+    <string name="reminder_action_post_facebook">Post on Facebook</string>
+    <string name="reminder_action_copy">Copy text</string>
+    <string name="reminders_title">Posting reminders</string>
+    <string name="reminders_open_cd">Posting reminders</string>
+    <string name="reminders_add">Add reminder</string>
+    <string name="reminders_empty">No reminders yet. Add one to be nudged, at times that suit you, to publish a prepared post.</string>
+    <string name="reminders_campaign_error">The campaign could not be loaded, so new reminders cannot be added right now.</string>
+    <string name="reminders_retry">Retry</string>
+    <string name="reminders_notifications_off">Notifications are off, so reminders cannot appear.</string>
+    <string name="reminders_notifications_allow">Allow</string>
+    <string name="reminders_notifications_settings">Settings</string>
+    <string name="reminders_more_cd">More actions</string>
+    <string name="reminders_copy_cd">Copy post to clipboard</string>
+    <string name="reminders_send_now">Send now</string>
+    <string name="reminders_delete">Delete</string>
+    <string name="reminders_deleted">Reminder deleted</string>
+    <string name="reminders_undo">Undo</string>
+    <string name="reminders_sent">Reminder sent</string>
+    <string name="reminders_nothing_to_send">Nothing to send: every post of this reminder is hidden.</string>
+    <string name="reminders_next">Next: %1$s</string>
+    <string name="reminders_due_now">Due now</string>
+    <string name="reminders_no_next">Will not fire again</string>
+    <string name="reminders_paused">Paused</string>
+    <string name="reminders_next_post">Next post: %1$s</string>
+    <string name="reminders_no_posts">No posts left to show. They are all hidden or no longer in the campaign.</string>
+    <string name="reminders_every_day">Every day</string>
+    <string name="reminders_day_mon">Mon</string>
+    <string name="reminders_day_tue">Tue</string>
+    <string name="reminders_day_wed">Wed</string>
+    <string name="reminders_day_thu">Thu</string>
+    <string name="reminders_day_fri">Fri</string>
+    <string name="reminders_day_sat">Sat</string>
+    <string name="reminders_day_sun">Sun</string>
+    <string name="reminders_create_title">New reminder</string>
+    <string name="reminders_field_country">Country</string>
+    <string name="reminders_field_language">Language</string>
+    <string name="reminders_field_platforms">Post on</string>
+    <string name="reminders_field_schedule">When</string>
+    <string name="reminders_schedule_weekly">Every week</string>
+    <string name="reminders_schedule_once">Once</string>
+    <string name="reminders_pick_date">Pick a date</string>
+    <string name="reminders_field_window">Time window</string>
+    <string name="reminders_window_from">From %1$s</string>
+    <string name="reminders_window_until">Until %1$s</string>
+    <string name="reminders_save">Save</string>
+    <string name="reminders_cancel">Cancel</string>
+    <string name="reminders_ok">OK</string>
+    <string name="reminders_error_no_platform">Choose X, Facebook or both.</string>
+    <string name="reminders_error_no_country">Choose a country and a language.</string>
+    <string name="reminders_error_no_posts">There are no posts for this country in that language.</string>
+    <string name="reminders_error_no_weekday">Choose at least one day.</string>
+    <string name="reminders_error_no_date">Choose a date.</string>
+    <string name="reminders_error_date_past">That date has already passed.</string>
+    <string name="reminders_error_window">The time window must be at least an hour long and end on the same day.</string>
 </resources>
