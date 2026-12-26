@@ -58,13 +58,14 @@ What leaves the device, and why it is not "collection" by Apple's definition:
 - No analytics, crash reporting, advertising or tracking SDK is linked.
 - Library, drafts and settings are stored locally (SQLite, DataStore).
 - On iOS, creating or joining a campaign (which would send user content to `cutthecrap.link`)
-  needs the identity layer and is therefore not possible in this build.
+  needs the identity layer, which the iOS build does not load. The Create and Join dialogs are
+  still shown, though — see *Open items* 3.
 
 | Related question | Answer |
 |---|---|
 | Does this app use the Advertising Identifier (IDFA)? | **No** |
 | Tracking (ATT)? | **No** — no `NSUserTrackingUsageDescription`, no tracking |
-| Privacy policy URL | https://leiter.github.io/sharcenter/privacy-policy.html (live — but needs updating, Open items 1) |
+| Privacy policy URL | https://leiter.github.io/sharcenter/privacy-policy.html (rewritten 2026-12-26, see *Open items* 1) |
 
 ## 3. Age rating
 
@@ -122,7 +123,7 @@ content it is, where it comes from, and that the app never posts on the user's b
 |---|---|---|
 | Support | https://leiter.github.io/sharcenter/support.html | Live (HTTP 200), many languages |
 | Marketing | https://leiter.github.io/sharcenter/ | Live |
-| Privacy policy | https://leiter.github.io/sharcenter/privacy-policy.html | Live, **content outdated** |
+| Privacy policy | https://leiter.github.io/sharcenter/privacy-policy.html | Live; rewritten 2026-12-26 |
 
 ## 7. Pricing and availability
 
@@ -144,22 +145,25 @@ English-only app would mislead. Once those translations move into `composeResour
 
 ## Open items — these need you
 
-1. **Update the privacy policy before submission.** It is live but describes the Android app before
-   campaigns existed. Inaccurate for this release:
-   - "There is no ShareCenter account and no ShareCenter backend" — the app now talks to
-     `cutthecrap.link`, the developer's own server, for campaigns.
-   - The network table has no campaign row, and lists the ECI portal and X sign-in, which are not
-     in the iOS build.
-   - "Device Permissions" and "Publishing" describe Android (storage permissions, Android's share
-     sheet).
+1. ~~Update the privacy policy.~~ **Done 2026-12-26** (`docs/privacy-policy.{md,html}`, plus the
+   "Does the app collect data?" answer in all 22 languages of `docs/support.html`). It now covers
+   both platforms: the campaign server, what an optional campaign identity stores server-side
+   (`doc/IDENTITY_SPEC.md` §2), deletion on request, and marks Android-only features as such.
+   Goes live when `main` is pushed (GitHub Pages serves `docs/`).
 2. **Confirm what `cutthecrap.link` keeps.** If the server stores request IP addresses (access
    logs) beyond what is needed to answer the request, Apple may count that as collected data, and
-   the App Privacy answer in §2 changes. Only you know the server's logging; the policy's new
-   campaign section should state it either way.
+   the App Privacy answer in §2 changes. The policy now says the IP address "is used to limit
+   abuse (rate limiting). It is not linked to your identity" — taken from `IDENTITY_SPEC.md`
+   (D5, "no IP logging on signed routes"). Confirm the deployed server matches, and correct the
+   sentence if it does not.
 3. **Hide or fix Import/Export and Backup on iOS.** Both screens are reachable but do nothing useful
    there: the file picker returns nothing (`FilePicker.ios.kt`) and restore fails
    (`IosBackupManager`). Buttons that do nothing are a common Guideline 2.1 (completeness) rejection.
    The X sign-in row is already hidden the right way (`loginFlow.isSupported`); these need the same.
+   The same applies to **Create campaign** and **Join campaign** (`CampaignTabsScreen.kt`): both
+   dialogs open on iOS, but those routes need a signed request and iOS sends unsigned ones, so
+   they should fail on the server. Hide them where `identityModule` is not loaded, as the Settings
+   identity entry already is.
 4. **App Review phone number.** Not invented. Add it in App Store Connect, or create
    `iosApp/fastlane/metadata/review_information/phone_number.txt`.
 5. **Copyright holder.** "2026 Marco Leiter" matches the signing identity (an individual account).

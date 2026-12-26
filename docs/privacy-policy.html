@@ -94,15 +94,15 @@
 </head>
 <body>
     <h1>Privacy Policy for ShareCenter</h1>
-    <p class="updated">Last Updated: July 14, 2026</p>
+    <p class="updated">Last Updated: December 26, 2026</p>
 
     <h2>Overview</h2>
-    <p>ShareCenter ("the App") is a personal social-content manager: you share links into it, it builds a curated library, and you compose posts from what you saved. The App is developed by <strong>Silent Force</strong>. We are committed to protecting your privacy. This policy explains how the App handles your information.</p>
+    <p>ShareCenter ("the App") is a personal social-content manager: you share links into it, it builds a curated library, and you compose posts from what you saved. It also lets you take part in action campaigns. The App is developed by <strong>Silent Force</strong> and is available for iOS, iPadOS and Android. This policy explains what the App stores, what it sends, and to whom.</p>
 
     <h2>Data Collection</h2>
     <div class="highlight">
-        <strong>We do not collect, store, or transmit any personal data to servers operated by us.</strong>
-        <p style="margin-bottom: 0;">There is no ShareCenter account and no ShareCenter backend. Your library, your drafts and your settings live on your device.</p>
+        <strong>Your library, your drafts and your settings never leave your device.</strong>
+        <p style="margin-bottom: 0;">There is no ShareCenter account, no analytics, no advertising and no tracking. The only server we operate is the campaign server at <code>cutthecrap.link</code>, and it is used only for the Campaigns feature described below.</p>
     </div>
 
     <h2>Information Stored Locally</h2>
@@ -112,13 +112,29 @@
         <li><strong>Handles, hashtags and keywords</strong>: the tags you attach to links, and the accounts saved when you share a profile</li>
         <li><strong>Post drafts</strong>: the posts you compose, including their order</li>
         <li><strong>App preferences</strong>: theme, accent color, display formats, default filters and sort orders</li>
-        <li><strong>Backups and exports</strong>: files the App writes at your request</li>
-        <li><strong>Optional X session cookies</strong>: if you choose to sign in to X inside the App, the resulting session cookies are stored on your device by the system WebView</li>
+        <li><strong>Backups and exports</strong>: files the App writes, either at your request or as an automatic daily backup on your device</li>
+        <li><strong>Campaign identity key (Android)</strong>: if you create a campaign identity, its private key is kept in the device's secure storage and is never sent anywhere</li>
+        <li><strong>Optional X session cookies (Android)</strong>: if you choose to sign in to X inside the App, the resulting session cookies are stored on your device by the system WebView</li>
     </ul>
-    <p>This data is not accessible to us or to any third party we control.</p>
+    <p>This data is not accessible to us or to any third party.</p>
 
-    <h2>Network Requests</h2>
-    <p>The App has no backend of its own, but it does contact <strong>third-party servers directly from your device</strong> in order to work:</p>
+    <h2>Campaigns and the Campaign Server</h2>
+    <p>The Campaigns tab loads action campaigns from our server at <code>cutthecrap.link</code>.</p>
+    <p><strong>Viewing campaigns</strong> requires nothing from you. The App downloads the campaign content; the request carries no personal data.</p>
+    <p><strong>Campaign identity (optional, Android).</strong> To create, join or manage campaigns, you can create a campaign identity in Settings. It is a cryptographic key pair, not an account: no email address, phone number or password is involved. When you register it, the server stores:</p>
+    <ul>
+        <li>a random user ID that the server generates,</li>
+        <li>the public key of each device you link,</li>
+        <li>an optional display name and device label, if you enter them,</li>
+        <li>the dates the identity and its devices were created, last seen or revoked.</li>
+    </ul>
+    <p>Requests made with an identity are signed with its key, so the server can tell which identity made them.</p>
+    <p><strong>Campaigns you create or join.</strong> If you create a campaign, the server stores the campaign content you submit and records you as its owner. If you join one with an invite code, the server records your membership. Campaign content is visible to the people you invite.</p>
+    <p><strong>Your IP address.</strong> Like any web server, the campaign server receives your IP address with each request. It is used to limit abuse (rate limiting). It is not linked to your identity.</p>
+    <p><strong>Deleting your data.</strong> "Reset identity" in Settings deletes the key from your device. To have your identity, display name and campaigns deleted from the server, write to the address under <em>Contact Us</em>.</p>
+
+    <h2>Other Network Requests</h2>
+    <p>The App also contacts <strong>third-party servers directly from your device</strong>:</p>
     <table>
         <tr>
             <th>When</th>
@@ -136,51 +152,59 @@
             <td>A plain image request</td>
         </tr>
         <tr>
-            <td>You open the ECI module</td>
+            <td>You open the ECI statistics</td>
             <td>The European Citizens' Initiative portal (<code>register.eci.ec.europa.eu</code>)</td>
             <td>A request for public signature statistics</td>
         </tr>
         <tr>
-            <td>You sign in to X in the App (optional)</td>
+            <td>You sign in to X in the App (optional, Android)</td>
             <td>X</td>
             <td>Whatever you enter in X's own login page, which is displayed in a WebView</td>
         </tr>
     </table>
-    <p>These requests are unauthenticated and use each platform's <strong>public</strong> endpoints. They are made only in response to something you do. As with any network request, the receiving platform can see your IP address and will handle it under <strong>its own privacy policy</strong>, not ours.</p>
+    <p>These requests use each platform's <strong>public</strong> endpoints and are made only in response to something you do. As with any network request, the receiving platform can see your IP address and handles it under <strong>its own privacy policy</strong>, not ours.</p>
 
     <h2>Device Permissions</h2>
-    <p>The App requests the following permissions to function:</p>
     <table>
         <tr>
             <th>Permission</th>
+            <th>Platform</th>
             <th>Purpose</th>
         </tr>
         <tr>
             <td><strong>Internet</strong></td>
-            <td>To fetch titles, authors and thumbnails for the links you share, and public statistics for the ECI module</td>
+            <td>iOS, Android</td>
+            <td>To fetch titles, authors and thumbnails for the links you share, to load campaigns, and to load public ECI statistics</td>
+        </tr>
+        <tr>
+            <td><strong>Notifications</strong></td>
+            <td>Android</td>
+            <td>To show the reminders you set</td>
         </tr>
         <tr>
             <td><strong>Read storage</strong></td>
-            <td>To import a library, restore a backup, and read images you share into the App (Android 9 and older)</td>
+            <td>Android 9 and older</td>
+            <td>To import a library, restore a backup, and read images you share into the App</td>
         </tr>
         <tr>
             <td><strong>Write storage</strong></td>
-            <td>To export your library and write backups (Android 9 and older)</td>
+            <td>Android 9 and older</td>
+            <td>To export your library and write backups</td>
         </tr>
     </table>
-    <p>These permissions are used solely for the stated purposes.</p>
+    <p>On iOS, links reach the App through its Share Extension. The extension stores what you share in a container that only ShareCenter can read.</p>
 
     <h2>Publishing</h2>
-    <p>When you publish a draft, the App hands it to Android's system share sheet and you choose the target app (for example WhatsApp, LinkedIn, Bluesky, Mastodon or Telegram). The App does not post on your behalf and does not send your draft anywhere until you pick a target.</p>
+    <p>When you publish a draft, the App hands it to the system share sheet, or opens the target platform's own compose page, and you choose where it goes. The App does not post on your behalf and does not send your draft anywhere until you choose a target.</p>
 
     <h2>Third-Party Services</h2>
-    <p>The App does not use any analytics, advertising, crash-reporting or tracking services.</p>
+    <p>The App does not use any analytics, advertising, crash-reporting or tracking services, and it contains no third-party SDKs that collect data.</p>
 
     <h2>Data Sharing</h2>
-    <p>We do not share any data with third parties, because we do not collect any.</p>
+    <p>We do not sell or share any data with third parties. Campaign data is used only to run the Campaigns feature.</p>
 
     <h2>Data Security</h2>
-    <p>Since all your content remains on your device, its security is protected by your device's built-in security features (screen lock, encryption).</p>
+    <p>Your library stays on your device and is protected by your device's built-in security (screen lock, encryption). Connections to the campaign server use HTTPS. The server holds no passwords: your identity is proven by signatures that only your device can produce.</p>
 
     <h2>Children's Privacy</h2>
     <p>The App does not knowingly collect any information from children. It does not require any personal information to function.</p>
@@ -189,7 +213,7 @@
     <p>We may update this Privacy Policy from time to time. Any changes will be reflected in the "Last Updated" date above.</p>
 
     <h2>Contact Us</h2>
-    <p>If you have questions about this Privacy Policy, please contact us at:</p>
+    <p>If you have questions about this Privacy Policy, or want your server-side data deleted, please contact us at:</p>
     <p>
         <strong>Email</strong>: <a href="mailto:sharecare@cutthecrap.link">sharecare@cutthecrap.link</a><br>
         <strong>Developer</strong>: Silent Force
@@ -198,11 +222,10 @@
     <h2>Summary</h2>
     <div class="summary">
         <ul>
-            <li>No account, no ShareCenter server</li>
-            <li>No tracking</li>
-            <li>No analytics</li>
-            <li>No ads</li>
-            <li>Your library stays on your device; links you share are enriched using the platforms' public endpoints</li>
+            <li>No account, no tracking, no analytics, no ads</li>
+            <li>Your library and drafts stay on your device</li>
+            <li>Links you share are enriched using the platforms' public endpoints</li>
+            <li>Campaigns are loaded from our server; an optional, password-free campaign identity stores only what is listed above</li>
         </ul>
     </div>
 
