@@ -1,0 +1,290 @@
+# Identity on iOS, first-use identity, export/import and deletion — implementation plan
+
+Status: **planned 2026-12-26**, not started. Work top to bottom; each task lists the files it
+touches, what "done" means, and the command that proves it. Tick the box and add the commit hash
+when a task lands.
+
+Background: `doc/IDENTITY_SPEC.md` (protocol, §3.1 key storage, §3.2 crypto choice),
+`doc/CAMPAIGN_SCHEMA_SPEC.md` §4 (which endpoints need a signature),
+`iosApp/appstore/app_store_connect_answers.md` (release open items).
+
+---
+
+## 0. The problem in one paragraph
+
+Creating (`POST /api/campaigns`) and joining (`POST /api/campaigns/join`) a campaign need a signed
+request. An identity is only ever created from Settings → Identity, and iOS cannot create one at
+all: it has no `CryptoProvider` or `IdentityKeyStore`, so `identityModule` is not loaded there.
+The Create (FAB) and Join (top bar) buttons are shown regardless, the request goes out unsigned,
+the server answers `401`, and the dialogs say "Check the JSON" / "That code didn't work". On iOS
+this fails every time (an App Review Guideline 2.1 risk); on Android it fails until the user has
+visited Settings → Identity.
+
+## 1. Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| P1 | **Port identity to iOS now with CryptoKit; do not wait for Kotlin 2.3.20 / cryptography-kotlin.** | The toolchain migration is open-ended and coupled to AGP 9 / Gradle 9. The wire format is fixed by `IDENTITY_SPEC.md` §4.2, not by the library, so swapping later changes no bytes. |
+| P2 | **Signing in Swift (CryptoKit), key storage in Kotlin (Keychain via `platform.Security`).** | CryptoKit has no Objective-C API, so Kotlin/Native cannot call it; the Security framework is C and reachable from Kotlin directly. SHA-256 and random bytes also stay in Kotlin (`CC_SHA256`, `SecRandomCopyBytes`), so the Swift part is only the two Ed25519 operations. |
+| P3 | **The Swift signer is injected through `setupKoin(...)`.** | The Kotlin `CryptoProvider` interface is exported to Swift as a protocol; a Swift class conforms to it and is passed in at startup. Standard KMP pattern, no cinterop. |
+| P4 | **Identity is created on first use** — the first Create or Join — after one explanatory screen. Never at app launch. | Viewing campaigns stays anonymous (matches the privacy policy); the user is told what is registered before it happens. |
+| P5 | **Keychain item `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`; wiped on the first launch after a fresh install.** | iOS keeps Keychain items across uninstall; without the wipe a reinstall silently resurrects the old identity and "reset identity" is not honest. The recovery phrase is the way back (`IDENTITY_SPEC.md` D3). |
+| P6 | **iOS crypto is tested by verification, not by byte comparison.** | CryptoKit's Ed25519 signatures are randomised (valid, but not RFC 8032-deterministic), so `CtcSignatureTest`'s fixed `sig=` vectors cannot hold on iOS. Public-key derivation *is* deterministic and must match RFC 8032 exactly. Confirm the randomisation in T5 rather than assuming it. |
+| P7 | **A `401` gets its own message**, distinct from "bad JSON" / "bad code". | So any remaining identity problem says what it is. |
+| P8 | **Identity export = a password-encrypted file**, importable on any platform. The 24-word phrase stays as is. | A file can be kept in Files/Drive/mail; the phrase is for paper. `IDENTITY_SPEC.md` D6/§6.2 (no key in plain backups or Import/Export) still holds: the key only ever leaves the key store encrypted, and only by explicit user action. |
+| P9 | **File crypto: PBKDF2-HMAC-SHA256 (600 000 iterations) → AES-256-GCM**, platform-provided only. | `javax.crypto` on Android (API 26 has `PBKDF2WithHmacSHA256`) and desktop; iOS: `CCKeyDerivationPBKDF` (CommonCrypto, callable from Kotlin) + CryptoKit `AES.GCM` (Swift bridge of P3). No new dependency. Deterministic for fixed salt/nonce → one cross-platform test vector proves interoperability. Argon2 would be stronger but needs a library on every platform. |
+| P10 | **In-app account deletion** (`DELETE /api/users/me` + Settings action) on all platforms. | App Store Guideline 5.1.1(v): an app that lets users create an account must let them delete it in the app. A registered identity with an optional display name is an account in Apple's sense. "Reset identity" only forgets the key locally. |
+| P11 | **Deleting an identity deletes the campaigns it owns** (with their invites, memberships and open claims) and removes its memberships elsewhere. Completion counters stay — they are aggregates with no user in them (`CAMPAIGN_SCHEMA_SPEC.md` §2.1). | An owned campaign without an owner is unmanageable forever (`IDENTITY_SPEC.md` §6.3). The confirmation screen names how many campaigns will go. |
+
+## 2. Before starting — needs you
+
+- [ ] **B1. The campaign server code.** The Flask server (`run_server.py`,
+  `routes/identity.py`, `utils/ctc_sig.py`) is **not on this Mac**. Needed to *implement* DEL1 and
+  to run the integration tests (`CTC_SERVER=http://127.0.0.1:5099`). Where is it? (Testing against
+  production `cutthecrap.link` instead would leave throw-away identities to clean up, and DEL1
+  must exist there before any client ships the delete button.)
+- [ ] **B2. A physical iPhone/iPad for T13**, or accept simulator-only testing for the Keychain
+  part (the simulator Keychain behaves the same for this use, but App Store builds are only
+  proven on a device / TestFlight).
+- [ ] **B3. Wording sign-off** for the first-use screen (T3) — draft text is in T3.
+
+Everything up to T12 can be done without B1/B2.
+
+---
+
+## 3. Track A — identity everywhere
+
+### Shared (commonMain) — testable on desktop, benefits Android immediately
+
+- [ ] **T1. Classify `401` in the campaign dialogs.**
+  `CampaignDialogs.kt` maps every `Result.Error` to the generic message. Distinguish
+  `AppError.Client(401, …)` (and the server's `error` codes, e.g. `unknown_key`, `key_revoked`) from
+  validation errors. New strings in `composeResources/values/strings.xml` (+ the existing
+  translations under `values-*` in composeResources, if any; otherwise English only).
+  *Done when:* a `401` from create or join shows "This device's campaign identity was not accepted"
+  (or similar) instead of "Check the JSON" / "That code didn't work".
+  *Test:* view-model/dialog test in `desktopTest` with a fake `CampaignRepository` returning
+  `AppError.Client(401, "unknown_key")`.
+
+- [ ] **T2. An "ensure identity" use case.** One function both dialogs call before submitting:
+  no seed → needs consent (T3); seed but not registered → `IdentityRepository.register()`;
+  registered → proceed. Lives next to `IdentityManager` (e.g. `identity/EnsureIdentity.kt`).
+  "Registered" must be knowable offline — store it in settings after a successful `register`, or
+  treat `register` as idempotent (it is, server-side: `IDENTITY_SPEC.md` §5.1) and call it once.
+  *Done when:* unit tests cover the three states plus "server unreachable" and "register 4xx".
+  *Test:* `./gradlew :shared:desktopTest --tests '*EnsureIdentity*'`.
+
+- [ ] **T3. First-use consent screen.** Shown by Create/Join when T2 says consent is needed.
+  Draft text: *"Creating or joining a campaign needs a campaign identity — a key created on this
+  device. There is no account and no password. The server stores a random user ID, this device's
+  public key and, if you enter one, a display name. Viewing campaigns does not need it."*
+  Optional display-name field; buttons *Create identity* / *Cancel*; link to the privacy policy.
+  *Done when:* accepting creates + registers and then continues the original create/join;
+  cancelling leaves no seed behind.
+  *Test:* headless compose test in `desktopTest` (pattern: `IdentityScreenTest`).
+
+- [ ] **T4. Recovery-phrase nudge after creating a campaign.** After a successful create, if the
+  phrase has never been revealed, offer "Save your recovery phrase — it is the only way to keep
+  this campaign if you lose the device", linking to Settings → Identity's reveal flow.
+  Needs a "phrase revealed" flag (settings).
+  *Done when:* shown once, never again after reveal or after "Not now" ×1.
+  *Test:* view-model test.
+
+### iOS implementation
+
+- [ ] **T5. Swift CryptoKit signer.** `iosApp/iosApp/CryptoKitSigner.swift` conforming to the
+  exported Kotlin `CryptoProvider` protocol — or, cleaner, a narrow Kotlin interface
+  `Ed25519Native { publicKey(seed), sign(seed, msg), verify(pk, msg, sig) }` that Swift implements,
+  wrapped by a Kotlin `IosCryptoProvider` that adds `randomBytes`/`sha256` (P2). Prefer the narrow
+  one: less bridging, Kotlin keeps the size checks (`ED25519_SEED_SIZE` etc.).
+  `Curve25519.Signing.PrivateKey(rawRepresentation: seed)` takes the 32-byte RFC 8032 seed.
+  Mind `KotlinByteArray` ↔ `Data` conversion in Swift (one helper).
+  Add the file to `iosApp/project.yml` sources if it isn't picked up by the existing glob.
+  *Done when:* public key of the RFC 8032 §7.1 seeds matches exactly; sign→verify round-trips;
+  signatures from Bouncy Castle (desktop) verify with CryptoKit and vice versa (fixed vectors from
+  `JvmCryptoProviderTest`/`CtcSignatureTest` used as verify-inputs). Record in this file whether
+  CryptoKit signatures are randomised (P6).
+  *Test:* Swift XCTest target, or a Kotlin `iosTest` that receives the Swift implementation — see
+  T9 for where it can run.
+
+- [ ] **T6. `IosCryptoProvider` (Kotlin, `shared/src/iosMain/.../platform/`).** `randomBytes` via
+  `SecRandomCopyBytes`, `sha256` via `CC_SHA256`, Ed25519 delegated to T5's interface; enforce the
+  32/32/64 sizes and make `ed25519Verify` return false (never throw) on malformed input, as the
+  interface requires.
+  *Test:* `./gradlew :shared:iosSimulatorArm64Test` — SHA-256 known-answer ("abc"), sizes,
+  malformed-input → false (Ed25519 parts via a fake `Ed25519Native` in Kotlin tests).
+
+- [ ] **T7. `IosIdentityKeyStore` (Kotlin, `platform.Security`).** Generic-password item,
+  service `cut.the.crap.sharecenter.identity`, account `seed`,
+  `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronisable. `storeSeed` = delete +
+  add (or update), `clear` = delete, `loadSeed` = copy-matching → null on `errSecItemNotFound`.
+  Other `OSStatus` → throw with the code in the message. Never log the seed.
+  *Test:* `iosSimulatorArm64Test` round-trip (store/load/replace/clear). **Risk:** Keychain calls
+  from the bare K/N test runner may fail with `errSecMissingEntitlement (-34018)`; if so, keep the
+  logic behind a tiny `KeychainApi` seam unit-tested with a fake, and prove the real thing in T9.
+
+- [ ] **T8. Fresh-install wipe (P5).** On startup, if `NSUserDefaults` lacks
+  `identity.installMarker`, call `IosIdentityKeyStore.clear()` and set the marker. UserDefaults are
+  deleted on uninstall; Keychain items are not — that asymmetry is the detection.
+  Must run before anything reads the seed (first thing in `setupKoin`, or in the key store's init).
+  *Test:* unit test with fake defaults + fake keychain: no marker → cleared + marker set;
+  marker → untouched.
+
+- [ ] **T9. Wire it up.** `setupKoin(ed25519: Ed25519Native)` (required parameter — Kotlin default
+  arguments do not bridge, see the `setupKoin` doc comment); `iosPlatformModule` binds
+  `CryptoProvider` and `IdentityKeyStore`; load `identityModule` on iOS; `iOSApp.swift` passes
+  `CryptoKitSigner()`. Update the doc comments that say iOS does not load it
+  (`IdentityModule.kt`, `IdentitySupport.kt`, `NetworkModule.kt`, `CtcSignature.kt`,
+  `MainViewController.kt`). Add an iOS Koin graph check like `app/src/test/.../KoinGraphTest.kt`.
+  In the simulator app: Settings → Identity appears, create → phrase → reset → restore works.
+  *Test:* `./gradlew :shared:iosSimulatorArm64Test`, then build + run in the simulator
+  (`fastlane build_simulator` or Xcode), exercised by hand or via UI automation.
+
+- [ ] **T10. Settings entry + Create/Join on iOS.** Nothing to change if T9 is right —
+  `rememberIdentitySupported()` turns true by construction. Verify; and verify Create/Join now
+  go through T2/T3.
+
+### Identity export / import (P8, P9)
+
+- [ ] **E1. File format, written down first.** New section in `IDENTITY_SPEC.md` §6.4. Proposal:
+
+  ```jsonc
+  {
+    "format": "ctc-identity", "v": 1,
+    "kdf":    { "alg": "PBKDF2-HMAC-SHA256", "iter": 600000, "salt": "<b64url, 16 bytes>" },
+    "cipher": { "alg": "AES-256-GCM", "nonce": "<b64url, 12 bytes>" },
+    "ciphertext": "<b64url, includes the 16-byte tag>",
+    "created_at": 1767000000
+  }
+  ```
+
+  Plaintext = JSON `{ "seed": "<b64url 32 bytes>", "user_id": "…", "display_name": "…" }`.
+  AAD = the UTF-8 bytes of `"ctc-identity|1|" + salt + "|" + nonce`, so header tampering fails
+  decryption. File name `sharecenter-identity-YYYY-MM-DD.ctcid`, MIME `application/json`.
+  Unknown `v` → refuse with "made by a newer version". Iterations are read from the file (so they
+  can be raised later) but capped on import (e.g. ≤ 10 000 000) to stop a hostile file from hanging
+  the app.
+
+- [ ] **E2. `SymmetricCrypto` seam + implementations.** New interface next to `CryptoProvider`
+  (keep that one unchanged): `pbkdf2Sha256(password, salt, iterations, length)`,
+  `aesGcmSeal(key, nonce, plaintext, aad)`, `aesGcmOpen(key, nonce, ciphertext, aad): ByteArray?`
+  (null on auth failure — never throw for a wrong password).
+  JVM: `jvmSharedMain` (`SecretKeyFactory` + `Cipher("AES/GCM/NoPadding")`).
+  iOS: Kotlin `CCKeyDerivationPBKDF`; AES-GCM through the Swift bridge (extend T5's
+  `Ed25519Native` into a `NativeCrypto` interface rather than adding a second bridge).
+  *Test:* one fixed vector (password, salt, nonce, seed → exact file bytes) asserted in
+  `desktopTest` **and** `iosSimulatorArm64Test`; wrong password → null; flipped header byte → null.
+
+- [ ] **E3. `IdentityFile` (commonMain): `export(password)` / `import(bytes, password)`.**
+  Pure logic over E2 + `IdentityManager`. Password rule: ≥ 10 characters, entered twice on export.
+  Import result types: `Ok`, `WrongPassword`, `NotAnIdentityFile`, `UnsupportedVersion`,
+  `Corrupt`. After a successful import: store the seed, then `GET /api/users/me` to confirm the
+  server knows the key (offline → keep it, mark "not yet verified").
+  *Test:* `desktopTest` round-trip, every failure type, import over an existing identity.
+
+- [ ] **E4. Settings → Identity: "Export identity file" / "Import identity file".**
+  Export sits behind the same confirmation as revealing the phrase, and says plainly: *"Anyone with
+  this file and its password can act as you. Keep it private."* Import when an identity already
+  exists: *"This replaces the identity on this device. Export the current one first if you still
+  need it."* — with an *Export first* button. Also offered on the first-use screen (T3) as
+  *"I already have an identity"* → import file or enter phrase.
+  *Test:* headless compose test for both confirmations and the replace warning.
+
+- [ ] **E5. File save/open on iOS.** The iOS file seam returns nothing today (`FilePicker.ios.kt`),
+  which is why the library Import/Export is broken there (R1). Implement save
+  (`UIDocumentPickerViewController(forExporting:)`) and open (`forOpeningContentTypes:`) once, and
+  use it for E4. Android/desktop use the existing seam (SAF / file dialog).
+  *Test:* simulator — export to Files, import from Files; the same `.ctcid` opens on desktop.
+  If this lands, **R1 becomes "fix" instead of "hide"** for the library Import/Export.
+
+### Account deletion (P10, P11) — needs B1
+
+- [ ] **DEL1. Server: `DELETE /api/users/me`** (signed). In one transaction: delete owned campaigns
+  (items, invites, memberships, claims), remove the user's memberships elsewhere, delete all
+  `user_key` rows and the `user` row. → `204`. A later request with the deleted key → `401
+  unknown_key`. Optional `GET /api/users/me/deletion-preview` → `{ owned_campaigns: n }` for the
+  confirmation screen (or add the count to `GET /api/users/me`).
+  Server tests in its own suite; mind `deploy.sh`'s allowlist (`IDENTITY_SPEC.md` §3.2 warning).
+  Update `IDENTITY_SPEC.md` §5 and §6.3.
+- [ ] **DEL2. Client: `IdentityRepository.deleteAccount()`** then `IdentityManager.reset()` and
+  clear cached registration state (T2). Server deletion first; the local key is forgotten only
+  after `204` (or `401 unknown_key`, which means already gone) — otherwise the user loses the key
+  to an account that still exists.
+  *Test:* repository + view-model tests for 204, 401, offline (nothing deleted locally).
+- [ ] **DEL3. Settings → Identity: "Delete identity"**, separate from "Reset identity" and clearly
+  explained: delete = gone from the server, including N owned campaigns; reset = only forget it on
+  this device. Typed confirmation ("DELETE") or a two-step confirm. Visible wherever an identity
+  exists, all platforms.
+  *Test:* headless compose test; integration test against the local server (T13).
+- [ ] **DEL4. Policy:** privacy policy "Deleting your data" → in-app deletion, email as fallback;
+  App Review notes mention where the button is.
+
+### Cross-cutting
+
+- [ ] **T11. Docs.** `IDENTITY_SPEC.md`: §3.1 iOS row → done, §3.2 record the CryptoKit finding
+  (P6), step table; `CAMPAIGN_SCHEMA_SPEC.md` if the client flow is described there;
+  `IOS_RELEASE_PREP.md`.
+
+- [ ] **T12. Full regression.** `./gradlew :shared:desktopTest :shared:iosSimulatorArm64Test
+  :app:testDebugUnitTest` all green; `./gradlew :shared:linkReleaseFrameworkIosArm64` links
+  (~15 min, 8 GB Mac — nothing else heavy running).
+
+- [ ] **T13. End-to-end against a server (needs B1, B2).**
+  - desktop: `CTC_SERVER=… ./gradlew :shared:desktopTest --tests '*IntegrationTest'`;
+  - iOS app pointed at the same server: first-use create → campaign created; join with an invite
+    code from the desktop/Android identity; reset; reinstall → old identity gone (T8); restore by
+    phrase → same `user_id`;
+  - cross-platform: link the iOS device to an Android identity via the pairing code;
+  - export an identity file on desktop/Android → import on iOS → same `user_id` (and back);
+  - delete identity on one device → the other device's key gets `401 unknown_key`, owned
+    campaigns are gone, joined campaigns still exist for their other members.
+
+---
+
+## 4. Track B — App Store release items (independent of Track A)
+
+- [ ] **R1. Import/Export and Backup on iOS** (`FilePicker.ios.kt` returns nothing,
+  `IosBackupManager` restore fails). With E5 done, wire the library Import/Export to the new
+  file picker; whatever still does not work is hidden (pattern: `loginFlow.isSupported`).
+- [ ] **R2. Privacy manifest** `iosApp/iosApp/PrivacyInfo.xcprivacy`: no tracking, collected data
+  types as in R3, required-reason APIs (UserDefaults `CA92.1`, file timestamp `C617.1`, system
+  boot time if used — check the linked framework with `nm`/Xcode's privacy report).
+  Also for the Share Extension target.
+- [ ] **R3. Privacy texts after Track A.** `docs/privacy-policy.{md,html}`: drop "(Android)" from
+  the identity parts, describe the identity file (stays with the user, encrypted) and in-app
+  deletion (DEL4). App Privacy in App Store Connect (manual): **User ID**, **Name** (optional
+  display name), **Other User Content** (campaigns) — linked to the user, not tracking, purpose
+  App Functionality. Update `app_store_connect_answers.md` §2 and the age-rating "user-generated
+  content" reasoning (campaign creation now exists on iOS; content is shared only with invitees).
+- [ ] **R4. Confirm server IP handling** matches the policy sentence (you).
+- [ ] **R5. Developer name**: Silent Force vs. Marco Leiter (you).
+- [ ] **R6. Build 4** (`fastlane beta`) once Track A + R1/R2 land; original icon included.
+- [ ] **R7. Screenshots** — iPhone 6.9" (1320×2868), iPad 13" (2064×2752).
+- [ ] **R8. Submit** — `fastlane submit_review` after App Privacy is set by hand.
+
+## 5. Order and parallelism
+
+```
+T1 ─┐
+T2 ─┼─ T3 ─ T4                            shared; Android benefits on its own
+    │
+T5 ─ T6 ─┐
+T7 ─ T8 ─┴─ T9 ─ T10                      iOS identity
+E1 ─ E2 ─ E3 ─ E4 ─ E5                    export/import (E2's iOS half after T5)
+DEL1 (B1) ─ DEL2 ─ DEL3 ─ DEL4            deletion
+        └──────────────┬──────────────┘
+                 T11 ─ T12 ─ T13 (B1, B2) ─ R3 ─ R6 ─ R7 ─ R8
+R1 after E5; R2 anytime before R6
+```
+
+Suggested batches for long autonomous runs — each ends green and committed:
+
+1. **Shared, no server, no Mac-specific build:** T1, T2, T3, T4, E1, E2 (JVM half), E3, E4,
+   DEL2, DEL3 (against a fake repository). `./gradlew :shared:desktopTest :app:testDebugUnitTest`.
+2. **iOS:** T5, T6, T7, T8, E2 (iOS half), T9, T10, E5, R1, R2.
+   `./gradlew :shared:iosSimulatorArm64Test`, simulator run.
+3. **Server (needs B1):** DEL1, then T13 end to end.
+4. **Release:** T11, T12, DEL4, R3, R6 → (R7 screenshots) → R8.
+
+Commit per task (`identity: …` / `ios: …` / `server: …`), tests green at every commit. Long
+Kotlin/Native links only in batch 2 and T12 — in the background, one at a time.
