@@ -13,13 +13,13 @@ it says so and is listed under *Open items*.
 | Primary category | Productivity |
 | Secondary category | Social Networking |
 | Copyright | 2026 Marco Leiter — see Open items |
-| Listing locale | en-US only — see §8 |
+| Listing locale | en-GB only (the record's primary language) — see §8 |
 
 Where each answer lives:
 
 | What | File | Uploaded by |
 |---|---|---|
-| Name, subtitle, description, keywords, promotional text, URLs | `iosApp/fastlane/metadata/en-US/` | `fastlane deliver_metadata` |
+| Name, subtitle, description, keywords, promotional text, URLs | `iosApp/fastlane/metadata/en-GB/` | `fastlane deliver_metadata` |
 | Copyright, categories | `iosApp/fastlane/metadata/*.txt` | `fastlane deliver_metadata` |
 | App Review contact and notes | `iosApp/fastlane/metadata/review_information/` | `fastlane deliver_metadata` |
 | Age rating | `iosApp/fastlane/age_rating.json` | `fastlane deliver_metadata` |
@@ -135,7 +135,7 @@ content it is, where it comes from, and that the app never posts on the user's b
 
 ## 8. Localization
 
-The listing is **en-US only**, deliberately. The iOS app's UI is English-only: its strings come
+The listing is **en-GB only**, deliberately. en-GB is the app record's primary language, so it is shown in every storefront without its own localization; an en-US localization named "ShareCenter" is refused because another app holds that name there. The iOS app's UI is English-only: its strings come
 from `shared/src/commonMain/composeResources/values/`, and the German and Spanish translations
 exist only in the Android module (`app/src/main/res/values-{de,es}/`). A German listing for an
 English-only app would mislead. Once those translations move into `composeResources`, add
