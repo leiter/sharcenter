@@ -101,15 +101,14 @@ bumps edit `project.yml` (the `.xcodeproj` is generated and gitignored) and ever
 `group.cut.the.crap.sharecenter` must exist in the developer account and be enabled on **both** App IDs, or
 device builds fail to sign. The simulator is lenient, which is why this has not surfaced yet.
 
-### 5. App icon — replaced
-The "ShareCare" mockup is gone. The icon is now rendered by `playstore/icon/render_icon.swift`
-(CoreGraphics, no dependencies): same chain-and-bookmark identity, no text, filling the square edge
-to edge so the system mask does the rounding. 1024×1024, sRGB, no alpha; `actool` compiles it and
-derives the iPhone and iPad sizes without warnings. The Play Store `hi_res_icon_512.png` is rendered
-from the same script. Build 2 on TestFlight still carries the old icon; the next upload fixes that.
+### 5. App icon — original artwork, kept by decision
+`playstore/1024x1024.jpeg` is converted to PNG and wired into the asset catalog (1024×1024, sRGB, no
+alpha). Xcode derives `AppIcon60x60@2x.png` and `AppIcon76x76@2x~ipad.png`, so iPhone and iPad are
+covered.
 
-Still on the old artwork: the Android launcher icons (`app/src/main/res/mipmap-*`, adaptive icon
-with a separate foreground) and the icon inside `playstore/feature_graphic_1024x500.png`.
+It reads "ShareCare" while the app is ShareCenter. **Decided 2026-12-26: keep it** — it is the
+established icon, matching the Android launcher. A redrawn text-free icon shipped in TestFlight
+build 3 and was reverted. Build 4 and later carry the original again.
 
 ### 6. Export compliance — declared
 `ITSAppUsesNonExemptEncryption = false` is now set in `Info.plist`, so TestFlight no longer asks on

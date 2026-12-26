@@ -1,18 +1,21 @@
 # App icon
 
-`AppIcon.png` — 1024×1024, PNG, sRGB, **no alpha** (App Store Connect rejects an icon with alpha).
-Xcode generates every other size from this one file.
-
-It is rendered, not drawn by hand: the source is `playstore/icon/render_icon.swift` (CoreGraphics,
-no dependencies). Re-render with:
+`AppIcon.png` — 1024×1024, PNG, no alpha, sRGB. Converted from
+`playstore/1024x1024.jpeg` (added on `main` in commit `9cc4565`); the asset catalog wants PNG, so
+the JPEG is the source of truth and this is the derived copy. Re-derive with:
 
 ```sh
-swift playstore/icon/render_icon.swift iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-swift playstore/icon/render_icon.swift playstore/hi_res_icon_512.png 512
+sips -s format png playstore/1024x1024.jpeg \
+  --out iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 ```
 
-The artwork fills the square edge to edge with no rounding and no text. iOS applies its own corner
-mask, and the app's name belongs in the store listing, not in the glyph. It keeps the identity of the
-earlier mockup (two interlinked chain links in teal→violet, a bookmark ribbon, near-black field),
-which was replaced because it read "ShareCare" and was a picture *of* an icon (padding, a frame, a
-reflection) rather than an icon.
+Xcode generates every other size from this one file; the old 20pt/29pt/…/83.5pt matrix is gone.
+
+## "ShareCare" on a ShareCenter app — kept on purpose
+
+The artwork still reads "ShareCare", the pre-rename name. That is a deliberate choice (2026-12-26):
+this is the established icon, the same as the Android launcher's, and the mismatch with the app name
+is accepted.
+
+A redrawn, text-free icon was tried in build 3 and reverted (see `git log` for `render_icon.swift`).
+If App Review ever objects to the icon/name mismatch, that commit is the starting point.
