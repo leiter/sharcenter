@@ -71,11 +71,19 @@ internal fun List<CampaignCountry>.applyFilter(filter: CountryFilter) = when (fi
 internal fun List<CampaignCountry>.applySearch(query: String): List<CampaignCountry> {
     val needle = query.foldForSearch()
     if (needle.isEmpty()) return this
-    return filter { country ->
-        country.countryName.foldForSearch().contains(needle) ||
-            country.countryCode.foldForSearch().startsWith(needle)
-    }
+    return filter { it.matchesFoldedSearch(needle) }
 }
+
+/**
+ * Whether this country answers [foldedNeedle] — a query already put through [foldForSearch].
+ *
+ * The rule itself, for callers holding one country rather than a list (the share picker groups
+ * countries with their campaign, so it cannot filter a bare `List<CampaignCountry>`). Takes the
+ * needle pre-folded so filtering a list does that work once rather than per country.
+ */
+internal fun CampaignCountry.matchesFoldedSearch(foldedNeedle: String): Boolean =
+    countryName.foldForSearch().contains(foldedNeedle) ||
+        countryCode.foldForSearch().startsWith(foldedNeedle)
 
 /** Lowercase, trimmed, and with the Latin accents the campaign's country names actually use. */
 internal fun String.foldForSearch(): String = trim().lowercase().map { ACCENTS[it] ?: it }.joinToString("")
