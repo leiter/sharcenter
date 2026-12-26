@@ -84,7 +84,8 @@ profiles `ShareCenter AppStore` and `ShareCenter ShareExtension AppStore`; the s
 bumps edit `project.yml` (the `.xcodeproj` is generated and gitignored) and every lane runs
 `xcodegen generate` first. Order for the first upload:
 
-1. `fastlane register` — creates both bundle IDs with the App Groups capability (API key, no login)
+1. ~~`fastlane register`~~ — **done 2026-12-26**: both bundle IDs exist with the App Groups capability
+   enabled. The lane is idempotent (API key, no login)
 2. developer portal, by hand: create `group.cut.the.crap.sharecenter` and assign it to both IDs (§4)
 3. App Store Connect, by hand: create the app record for `cut.the.crap.sharecenter` — the API key
    cannot create apps

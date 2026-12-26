@@ -103,18 +103,30 @@ def tag_release(channel, push: true)
 end
 
 platform :ios do
-  desc "One-time: register both bundle IDs with the App Groups capability, and create the two"
-  desc "App Store profiles. The group itself (group.cut.the.crap.sharecenter) must then be assigned to both"
-  desc "IDs in the developer portal — the App Store Connect API cannot do that step."
+  desc "One-time, idempotent: register both bundle IDs and enable the App Groups capability on them."
+  desc "The group itself (group.cut.the.crap.sharecenter) must then be created and assigned to both IDs"
+  desc "in the developer portal - the App Store Connect API cannot do that step."
+  # Talks to the App Store Connect API directly: `produce` would do the same but only with an Apple ID
+  # login, not the API key. app_store_connect_api_key sets Spaceship's token as a side effect.
   lane :register do
-    PROFILES.each_key do |identifier|
-      produce(
-        app_identifier: identifier,
-        app_name: identifier == APP_ID ? "ShareCenter" : "ShareCenter Share Extension",
-        api_key: api_key,
-        skip_itc: true,
-        enable_services: { app_group: "on" }
-      )
+    api_key
+    names = { APP_ID => "ShareCenter", EXT_ID => "ShareCenter Share Extension" }
+    names.each do |identifier, name|
+      bundle_id = Spaceship::ConnectAPI::BundleId.find(identifier)
+      if bundle_id
+        UI.message("#{identifier}: already registered")
+      else
+        bundle_id = Spaceship::ConnectAPI::BundleId.create(name: name, platform: "IOS", identifier: identifier)
+        UI.success("#{identifier}: registered")
+      end
+
+      app_groups = Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS
+      if bundle_id.get_capabilities.any? { |c| c.capability_type == app_groups }
+        UI.message("#{identifier}: App Groups already enabled")
+      else
+        bundle_id.create_capability(app_groups)
+        UI.success("#{identifier}: App Groups enabled")
+      end
     end
   end
 
