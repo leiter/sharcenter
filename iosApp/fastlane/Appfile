@@ -1,0 +1,3 @@
+# Appfile for ShareCenter iOS. Auth is the App Store Connect API key in the Fastfile, never a password.
+app_identifier("cut.the.crap.sharecenter")
+team_id("K4K982LMZ9")

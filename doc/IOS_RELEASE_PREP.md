@@ -73,9 +73,24 @@ What does **not** exist yet, and has to be created:
 - no provisioning profiles for either
 
 So the earlier uncertainty is settled: the certificates are in place, everything ShareCenter-specific
-is not. Still open — automatic signing (Xcode manages the profiles; simplest for a first upload) or
-manual (`match`/named profiles; reproducible on CI). `DEVELOPMENT_TEAM` is still unset in
-`project.yml` pending that choice.
+is not.
+
+**Signing style — decided: manual for Release, automatic for Debug** (KMP_PLAYBOOK §9.2).
+`DEVELOPMENT_TEAM = K4K982LMZ9` on both targets. Release uses `Apple Distribution` with the named
+profiles `ShareCenter AppStore` and `ShareCenter ShareExtension AppStore`; the same names are in
+`iosApp/ExportOptions.plist` and `iosApp/fastlane/Fastfile` and must stay in step.
+
+**Fastlane** is set up in `iosApp/fastlane/` from the qreverywhere template. Two deviations: version
+bumps edit `project.yml` (the `.xcodeproj` is generated and gitignored) and every lane runs
+`xcodegen generate` first. Order for the first upload:
+
+1. `fastlane register` — creates both bundle IDs with the App Groups capability (API key, no login)
+2. developer portal, by hand: create `group.cut.the.crap` and assign it to both IDs (§4)
+3. App Store Connect, by hand: create the app record for `cut.the.crap.sharecenter` — the API key
+   cannot create apps
+4. `fastlane profiles` — creates the two App Store profiles
+5. `./gradlew :shared:linkReleaseFrameworkIosArm64` from the CLI first (see the memory section)
+6. `fastlane beta` — bump, archive, upload to TestFlight, commit + tag `ios/<version>+<build>`
 
 ### 4. App Group registration
 `group.cut.the.crap` must exist in the developer account and be enabled on **both** App IDs, or

@@ -7,3 +7,8 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 .DS_Store
+
+# Archive/export output written by fastlane build_app
+*.ipa
+*.dSYM.zip
+*.mobileprovision

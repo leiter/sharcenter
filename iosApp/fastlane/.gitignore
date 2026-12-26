@@ -1,0 +1,5 @@
+# Never commit the API key; it lives in ~/.appstoreconnect/private_keys/ (CI materialises it here).
+*.p8
+report.xml
+README.md
+/test_output
