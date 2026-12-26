@@ -14,6 +14,8 @@ import cut.the.crap.platform.CryptoProvider
 import cut.the.crap.platform.FileAccess
 import cut.the.crap.platform.IdentityKeyStore
 import cut.the.crap.platform.JvmCryptoProvider
+import cut.the.crap.platform.JvmSymmetricCrypto
+import cut.the.crap.platform.SymmetricCrypto
 import cut.the.crap.platform.LoginFlow
 import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.ReminderNotifier
@@ -53,5 +55,6 @@ val platformModule = module {
     // key and kept out of the app database, so DatabaseBackupManager's daily copy into
     // Downloads never carries it (IDENTITY_SPEC §6.2).
     single<CryptoProvider> { JvmCryptoProvider() }
+    single<SymmetricCrypto> { JvmSymmetricCrypto() }
     single<IdentityKeyStore> { AndroidIdentityKeyStore(androidContext()) }
 }

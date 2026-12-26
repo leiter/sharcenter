@@ -41,6 +41,8 @@ import cut.the.crap.platform.FileAccess
 import cut.the.crap.platform.LoginFlow
 import cut.the.crap.platform.IdentityKeyStore
 import cut.the.crap.platform.JvmCryptoProvider
+import cut.the.crap.platform.JvmSymmetricCrypto
+import cut.the.crap.platform.SymmetricCrypto
 import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.ReminderNotifier
 import cut.the.crap.platform.ReminderScheduler
@@ -99,6 +101,7 @@ val desktopPlatformModule = module {
     // Identity key material. Same Bouncy Castle provider as Android (jvmShared source set); the
     // seed is a chmod-600 file beside the preferences, never inside the app database.
     single<CryptoProvider> { JvmCryptoProvider() }
+    single<SymmetricCrypto> { JvmSymmetricCrypto() }
     single<IdentityKeyStore> { DesktopIdentityKeyStore() }
 }
 

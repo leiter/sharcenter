@@ -375,10 +375,43 @@ the UI at creation time; there is no server-side recovery, by design (D4).
 `DatabaseBackupManager` writes one `.db` per day into **Downloads**. If the private key were stored
 in the app database, every daily backup would drop a signing key into a world-readable location.
 Hence D6: the key lives in `IdentityKeyStore` (§3.1), never in SQLDelight, and is **excluded from backup
-and from Import/Export**.
+and from Import/Export**. The one exception is the encrypted identity file (§6.4), written only when
+the user asks for it.
 
 The iOS backup path is being implemented now (`IOS_IMPLEMENTATION_PLAN.md`) — it must be written
 with this exclusion already in place rather than retrofitted.
+
+### 6.4 Identity file — export and import
+
+Added 2026-12-26 (`IDENTITY_IOS_PLAN.md` P8, P9, E1–E5). A second way to move an identity, next to
+the phrase: a file the user can keep in Files, Drive or mail. §6.2 still holds — the seed leaves
+the key store **only encrypted, only by explicit user action**, and never through the database
+backup or the library Import/Export.
+
+```jsonc
+{
+  "format": "ctc-identity", "v": 1,
+  "kdf":    { "alg": "PBKDF2-HMAC-SHA256", "iter": 600000, "salt": "<b64url, 16 bytes>" },
+  "cipher": { "alg": "AES-256-GCM", "nonce": "<b64url, 12 bytes>" },
+  "ciphertext": "<b64url, 16-byte tag appended>",
+  "created_at": 1767000000
+}
+```
+
+- **Plaintext:** compact JSON `{"seed":"<b64url 32 B>","user_id":"…","display_name":"…"}`;
+  the two labels are informational and verified against the server after import.
+- **Key:** PBKDF2-HMAC-SHA256 over the password's **UTF-8 bytes**, 32-byte output. Passwords are
+  at least 10 characters (`IDENTITY_FILE_MIN_PASSWORD_LENGTH`).
+- **AAD:** UTF-8 of `ctc-identity|<v>|<iter>|<salt>|<nonce>` (the b64url strings as written), so a
+  changed header makes the file fail to open rather than open differently.
+- **Reading:** unknown `format` → not an identity file; `v` newer than supported → "made by a
+  newer version"; `iter` outside `1..10 000 000` → corrupt (a hostile file must not hang the app);
+  authentication failure → wrong password (indistinguishable from tampering, by design).
+- **Name:** `sharecenter-identity-YYYY-MM-DD.ctcid`, MIME `application/json`.
+- **Implementations:** Bouncy Castle lightweight on Android/desktop (`JvmSymmetricCrypto` — not
+  `javax.crypto`, whose `char[]`→bytes conversion is provider-specific); CommonCrypto PBKDF2 +
+  CryptoKit `AES.GCM` on iOS. One fixed vector, computed with CommonCrypto/CryptoKit, is asserted
+  in `IdentityFileTest` and must be asserted in the iOS suite too.
 
 ### 6.3 Reset identity
 

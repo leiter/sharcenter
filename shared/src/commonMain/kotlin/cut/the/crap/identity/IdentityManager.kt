@@ -72,6 +72,21 @@ class IdentityManager(
     }
 
     /**
+     * Replaces this install's identity with [seed] — the identity-file import path
+     * ([IdentityFiles.import]). Same contract as [restore]: overwrites, so the caller confirms.
+     */
+    internal suspend fun replaceSeed(seed: ByteArray) = mutex.withLock {
+        require(seed.size == ED25519_SEED_SIZE) { "seed must be $ED25519_SEED_SIZE bytes" }
+        keyStore.storeSeed(seed)
+    }
+
+    /**
+     * The raw seed, for [IdentityFiles.export] to encrypt — and for nothing else, which is why it
+     * is `internal`. The recovery phrase is the other sanctioned exposure ([recoveryPhrase]).
+     */
+    internal suspend fun exportSeed(): ByteArray? = keyStore.loadSeed()
+
+    /**
      * The 24-word recovery phrase for the current identity, or null when there is none.
      *
      * The single intended exposure of the private seed, in the form a user can write down. Show it
