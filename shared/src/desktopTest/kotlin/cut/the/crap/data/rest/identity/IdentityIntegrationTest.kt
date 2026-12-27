@@ -160,4 +160,41 @@ class IdentityIntegrationTest {
         assertTrue(error.error.debugText.contains("401"), "expected 401, was ${error.error.debugText}")
         assertTrue(!error.retryable, "a 401 must not be marked retryable")
     }
+
+    /**
+     * `DELETE /api/users/me` end to end (`IDENTITY_SPEC.md` §5.8, plan DEL1/DEL2).
+     *
+     * The second delete asserts the contract `IdentityViewModel.deleteIdentity()` leans on: once
+     * the identity is gone the key is unknown, so a repeat gets `401 unknown_key`, and the client
+     * reads *that* as "already deleted" rather than as a failure. Without it a dropped response
+     * would strand the user with a key they can neither use nor get rid of.
+     */
+    @Test
+    fun `deleting the identity makes every key of it unknown`() = runTest {
+        if (baseUrl == null) return@runTest
+
+        val seed = ByteArray(32) { (it + 101).toByte() }
+        val (phone, _) = repository(seed)
+        val registered = assertIs<Result.Success<RegisteredUser>>(phone.register(displayName = "Doomed"))
+        assertIs<Result.Success<String>>(phone.ping())
+
+        assertIs<Result.Success<Unit>>(phone.deleteAccount())
+
+        val afterwards = assertIs<Result.Error>(phone.ping())
+        assertEquals(AppError.Client(401, "unknown_key"), afterwards.error)
+
+        val again = assertIs<Result.Error>(phone.deleteAccount())
+        assertEquals(
+            AppError.Client(401, "unknown_key"), again.error,
+            "a repeated delete must say 'already gone', not something the client shows as an error",
+        )
+
+        // The same seed now registers as a *new* user: the old user_id is not recycled.
+        val (reborn, _) = repository(seed)
+        val second = assertIs<Result.Success<RegisteredUser>>(reborn.register(displayName = "Reborn"))
+        assertTrue(
+            second.data.userId != registered.data.userId,
+            "re-registering the deleted key must not resurrect the old user",
+        )
+    }
 }

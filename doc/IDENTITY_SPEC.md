@@ -311,6 +311,9 @@ a lost phone was actually locked out, which is the one thing they want to see af
 allowed to be nameless. A body without the field at all is `400`, so "clear it" and "I forgot to
 send it" cannot be confused.
 
+Deleting the whole identity is §5.8 (numbered out of order so that §5.7's number, which the client
+quotes, keeps pointing at the error shape).
+
 ### 5.4 `POST /api/users/keys` — add a device
 
 Signed by an **existing, non-revoked** key. The new device's key is vouched for by the old one.
@@ -355,6 +358,36 @@ campaign work depends on it (§9, step 2).
 `401` for every authentication failure listed in §4.3 — the client maps these to the existing
 `AppError` types and must **not** retry a `401` automatically, except once after a clock resync for
 `clock_skew`.
+
+### 5.8 `DELETE /api/users/me` — delete the identity
+
+Signed by any non-revoked key of the user. Deletes the user, **all** its keys, the campaigns it
+owns (with their items, invites, memberships and claims), and elsewhere its own memberships, its
+open claims and the invites it created as an editor. → `204`, no body.
+
+Required by App Store Guideline 5.1.1(v): an app that lets people create an account must let them
+delete it in the app. Contrast with §6.3 — reset only forgets the key on the device.
+
+Three things the implementation turns on:
+
+- **Order.** Identities and campaigns live in **separate SQLite files**, so there is no shared
+  transaction — only campaign store first, identity store second. Broken off in between, that
+  leaves an identity whose campaigns are gone: visible, reportable, retryable. The other order
+  would leave campaigns whose `owner_id` no longer exists — permanently unmanageable, exactly what
+  §6.3 warns about. For the same reason an unreachable campaign store is `503` and never "then
+  just the identity".
+- **`409` `featured_campaign`.** An identity that owns a *curated* campaign cannot be deleted; the
+  campaign must be transferred first. A curated campaign is how an app finds any campaign at all
+  and is served to anonymous callers too, so deleting it with one identity would take it from
+  everyone. This affects only an operator identity, never an ordinary user.
+- **Completion counters stay.** They are aggregates with no user in them
+  (`CAMPAIGN_SCHEMA_SPEC.md` §2.1); subtracting would alter other people's numbers.
+
+Afterwards every key of that user is unknown, so the next signed request from any of its devices
+gets `401` `unknown_key` — which is how a second device learns the identity is gone, and why the
+client treats that status on a repeated delete as "already deleted" rather than an error. Nonces
+in `seen_nonce` are deliberately kept: they expire on their own, and dropping them would release
+this very request's nonce for replay.
 
 ---
 
@@ -419,6 +452,10 @@ A Settings action that calls `IdentityManager.reset()`, drops the cached `user_i
 keypair on next use. The old server-side user is **not** deleted (its campaigns and completions
 still exist); it simply becomes unreachable. The UI must state that owned campaigns become
 permanently unmanageable.
+
+**Reset is not deletion.** Deleting the identity on the server is §5.8, a separate Settings action.
+Settings must keep the two apart and say which is which: reset forgets the key on this device,
+delete removes the identity and its campaigns from the server for good.
 
 This doubles as the privacy control described in §7.
 
