@@ -28,10 +28,10 @@ import cut.the.crap.data.rest.campaign.CampaignRepository
 import cut.the.crap.fake.FakeCampaignRepository
 import cut.the.crap.fake.FakeIdentityKeyStore
 import cut.the.crap.fake.FakeIdentityRepository
+import cut.the.crap.fake.FakeRecoveryReminderStore
 import cut.the.crap.identity.IdentityGate
 import cut.the.crap.identity.IdentityManager
 import cut.the.crap.platform.JvmCryptoProvider
-import cut.the.crap.data.preferences.IdentityPreferencesRepository
 import cut.the.crap.data.preferences.RecoveryReminderStore
 import cut.the.crap.data.rest.AppError
 import kotlinx.coroutines.flow.first
@@ -184,12 +184,15 @@ class CampaignScreensTest {
     /** A key already on the device, so create/join go straight to their dialogs. */
     private fun keyStoreWithIdentity() = FakeIdentityKeyStore(ByteArray(32) { 7 })
 
-    private fun identityPreferences() = IdentityPreferencesRepository(
-        createPreferencesStore(
-            name = "identity_preferences_test",
-            path = "${Files.createTempDirectory("identity_preferences_test")}/identity.preferences_pb".toPath(),
-        ),
-    )
+    /**
+     * In memory, not a real DataStore. The reminder is written from `rememberCoroutineScope()`,
+     * and a DataStore write completes on its own I/O thread: `waitForIdle()` waits for the
+     * composition, not for that thread, so reading the flag straight after the click raced the
+     * write and this test failed roughly one run in three in a full suite. The fake settles the
+     * flag on the dispatcher the composition already drives. The file-backed round trip is
+     * `IdentityPreferencesRepository`'s own business, and is covered in its own test.
+     */
+    private fun identityPreferences() = FakeRecoveryReminderStore()
 
     /**
      * [keyStore] null = a platform without an identity layer (iOS today): no [IdentityGate] bound.
@@ -199,7 +202,7 @@ class CampaignScreensTest {
         urlOpener: UrlOpener = RecordingUrlOpener(),
         keyStore: FakeIdentityKeyStore? = keyStoreWithIdentity(),
         identityRepository: FakeIdentityRepository = FakeIdentityRepository(),
-        preferences: IdentityPreferencesRepository = identityPreferences(),
+        preferences: RecoveryReminderStore = identityPreferences(),
     ) = module {
         single<Notifier> { FlowNotifier() }
         single<ReminderScheduler> { UnsupportedReminderScheduler }
