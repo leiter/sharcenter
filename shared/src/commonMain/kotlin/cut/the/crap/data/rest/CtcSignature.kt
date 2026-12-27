@@ -24,7 +24,7 @@ import io.ktor.http.content.OutgoingContent
  * - it signs **only** requests to [CtcSignatureConfig.signedHost], so the job-queue backend never
  *   receives an identity header;
  * - with no [CtcSignatureConfig.signer] bound, or with no identity created yet, requests go out
- *   unsigned rather than failing. That is what lets iOS run before it has a [CryptoProvider].
+ *   unsigned rather than failing (the anonymous campaign reads rely on that).
  */
 class CtcSignatureConfig {
 

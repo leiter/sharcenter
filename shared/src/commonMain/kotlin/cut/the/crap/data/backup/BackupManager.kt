@@ -33,6 +33,12 @@ interface BackupManager {
     /** Backs up now, regardless of schedule. Returns the file name written. */
     suspend fun performManualBackup(): Result<String>
 
+    /**
+     * Whether [restoreFromBackup] can work here. iOS cannot yet (it cannot relaunch to reopen the
+     * database), and Settings hides the entry rather than offer an action that always fails.
+     */
+    val canRestore: Boolean get() = true
+
     /** Replaces the live database with the given backup. Returns the file name restored. */
     suspend fun restoreFromBackup(uri: PlatformUri): Result<String>
 

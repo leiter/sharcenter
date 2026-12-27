@@ -52,6 +52,7 @@ import cut.the.crap.identity.IDENTITY_FILE_MIN_PASSWORD_LENGTH
 import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.PlatformUri
 import cut.the.crap.platform.rememberFilePicker
+import cut.the.crap.platform.savedFilesLocation
 import cut.the.crap.shared.resources.identity_delete
 import cut.the.crap.shared.resources.identity_delete_body
 import cut.the.crap.shared.resources.identity_delete_body_count
@@ -119,7 +120,14 @@ fun IdentityScreen(
     // outcome as if it just happened.
     state.notice?.let { notice ->
         LaunchedEffect(notice) {
-            notifier.show(getString(notice.text()))
+            notifier.show(
+                if (notice == IdentityNotice.FILE_EXPORTED) {
+                    // Say where: on iOS the file is in the Files app, not in a Downloads folder.
+                    getString(notice.text(), getString(savedFilesLocation))
+                } else {
+                    getString(notice.text())
+                },
+            )
             viewModel.consumeNotice()
         }
     }

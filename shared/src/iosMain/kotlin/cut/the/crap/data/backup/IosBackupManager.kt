@@ -132,6 +132,8 @@ class IosBackupManager(
         }
     }
 
+    override val canRestore: Boolean = false
+
     override suspend fun restoreFromBackup(uri: PlatformUri): Result<String> =
         // Restore needs to close the live DB, swap the file, and relaunch — but iOS apps can't
         // relaunch themselves (IosAppRestarter.isSupported = false), so restore stays unsupported.

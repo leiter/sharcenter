@@ -25,8 +25,7 @@ import org.koin.dsl.module
 val networkModule = module {
     single {
         val config = get<AppConfig>()
-        // Optional: a target without an identity implementation (iOS, see IDENTITY_SPEC §3.2)
-        // does not load identityModule, and then every request simply goes out unsigned.
+        // Optional: a graph without identityModule (some tests) sends every request unsigned.
         val signer = getOrNull<RequestSigner>()
         val crypto = getOrNull<CryptoProvider>()
         HttpClient(httpClientEngine()) {

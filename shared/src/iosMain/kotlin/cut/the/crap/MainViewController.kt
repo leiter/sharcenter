@@ -12,8 +12,14 @@ import cut.the.crap.data.rest.httpClientEngine
 import cut.the.crap.data.rest.networkModule
 import cut.the.crap.data.rest.repositoryModule
 import cut.the.crap.di.iosDatabaseModule
+import cut.the.crap.di.iosIdentityModule
 import cut.the.crap.di.iosPlatformModule
 import cut.the.crap.di.viewModelModule
+import cut.the.crap.identity.identityModule
+import cut.the.crap.platform.IosIdentityKeyStore
+import cut.the.crap.platform.KeychainItem
+import cut.the.crap.platform.Log
+import cut.the.crap.platform.NativeCrypto
 import cut.the.crap.share.shareModule
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
+import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 
 /**
@@ -37,7 +44,8 @@ import platform.UIKit.UIViewController
  *   loopback, `.local` and private ranges. It is not `NSAllowsArbitraryLoads`, which would open
  *   cleartext to the whole internet and is an App Store review flag.
  * - Because it is cleartext, it must never carry anything worth intercepting. It carries nothing
- *   today: iOS sends requests unsigned (no identity layer) and there are no credentials in play.
+ *   today: identity signatures go only to the campaign host ([CAMPAIGN_BASE_URL], https), never to
+ *   this one (`CtcSignature`), and there are no credentials in play.
  *
  * A real endpoint must be `https://`, at which point the ATS exception above should be deleted
  * rather than widened. See doc/IOS_RELEASE_PREP.md §2.
@@ -47,17 +55,29 @@ private const val DEV_API_BASE_URL = "http://192.168.1.100:8080"
 /** Origin of the action-campaign site (`/api/abu-safiya`) — a different host from the one above. */
 private const val CAMPAIGN_BASE_URL = "https://cutthecrap.link"
 
+private const val TAG = "setupKoin"
+
 /**
  * Starts the Koin graph for iOS. Called once from the Swift `App` before the first
  * [MainViewController]. Named `setupKoin` rather than `initKoin` because Kotlin/Native renames
- * `init*` exports to `doInit*` in Swift; no parameters because Kotlin default arguments don't
- * bridge to Swift defaults — the config is the single [DEV_API_BASE_URL] constant above.
+ * `init*` exports to `doInit*` in Swift. [nativeCrypto] is required, not defaulted: Kotlin default
+ * arguments don't bridge to Swift, and the Swift side is the only place CryptoKit can live
+ * (`iosApp/iosApp/CryptoKitNative.swift`).
  *
- * The module set mirrors Android's `MyApplication`: the two iOS platform modules plus the shared
- * network/repository/share/viewModel modules. `AppConfig` is provided inline here (Android reads it
- * from `BuildConfig` in `androidAppModule`).
+ * The module set mirrors Android's `MainActivity`: the iOS platform, database and identity modules
+ * plus the shared network/repository/share/identity/viewModel modules. `AppConfig` is provided
+ * inline here (Android reads it from `BuildConfig` in `androidAppModule`).
  */
-fun setupKoin() {
+fun setupKoin(nativeCrypto: NativeCrypto) {
+    // Before anything can read the seed: drop a Keychain item an earlier install left behind
+    // (plan P5). On failure the marker stays unset and the next launch tries again.
+    runCatching {
+        IosIdentityKeyStore.wipeIfFreshInstall(
+            NSUserDefaults.standardUserDefaults,
+            KeychainItem(IosIdentityKeyStore.SERVICE, IosIdentityKeyStore.ACCOUNT),
+        )
+    }.onFailure { Log.w(TAG, "Fresh-install Keychain wipe failed: ${it.message}") }
+
     val koin = startKoin {
         modules(
             module {
@@ -69,10 +89,12 @@ fun setupKoin() {
                 }
             },
             iosPlatformModule,
+            iosIdentityModule(nativeCrypto),
             iosDatabaseModule,
             networkModule,
             repositoryModule,
             shareModule,
+            identityModule,
             viewModelModule,
         )
     }.koin

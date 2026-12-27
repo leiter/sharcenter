@@ -28,23 +28,31 @@ import cut.the.crap.data.domain.SubjectRepository
 import cut.the.crap.data.domain.SubjectRepositoryImpl
 import cut.the.crap.platform.AppRestarter
 import cut.the.crap.platform.Clipboard
+import cut.the.crap.platform.CryptoProvider
 import cut.the.crap.platform.FileAccess
 import cut.the.crap.platform.IosAppRestarter
 import cut.the.crap.platform.IosClipboard
+import cut.the.crap.platform.IosCryptoProvider
 import cut.the.crap.platform.IosFileAccess
+import cut.the.crap.platform.IosIdentityKeyStore
 import cut.the.crap.platform.IosLoginFlow
 import cut.the.crap.platform.IosNotifier
 import cut.the.crap.platform.IosSharer
+import cut.the.crap.platform.IosSymmetricCrypto
+import cut.the.crap.platform.IdentityKeyStore
+import cut.the.crap.platform.NativeCrypto
 import cut.the.crap.platform.IosUrlOpener
 import cut.the.crap.platform.LoginFlow
 import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.ReminderNotifier
 import cut.the.crap.platform.ReminderScheduler
 import cut.the.crap.platform.Sharer
+import cut.the.crap.platform.SymmetricCrypto
 import cut.the.crap.platform.UnsupportedReminderNotifier
 import cut.the.crap.platform.UnsupportedReminderScheduler
 import cut.the.crap.platform.UrlOpener
 import cut.the.crap.tools.defaultIoDispatcher
+import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -65,6 +73,17 @@ val iosPlatformModule = module {
     single<Sharer> { IosSharer() }
     single<LoginFlow> { IosLoginFlow() }
     single<AppRestarter> { IosAppRestarter() }
+}
+
+/**
+ * The identity seams on iOS — the counterpart to the three identity lines in :app's
+ * `platformModule`. [native] is the Swift CryptoKit bridge passed to `setupKoin`
+ * (`doc/IDENTITY_IOS_PLAN.md` T5–T9). Loaded together with the common `identityModule`.
+ */
+fun iosIdentityModule(native: NativeCrypto): Module = module {
+    single<CryptoProvider> { IosCryptoProvider(native) }
+    single<SymmetricCrypto> { IosSymmetricCrypto(native) }
+    single<IdentityKeyStore> { IosIdentityKeyStore(io = defaultIoDispatcher) }
 }
 
 /**

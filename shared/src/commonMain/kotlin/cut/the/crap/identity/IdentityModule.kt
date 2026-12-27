@@ -13,12 +13,12 @@ import org.koin.dsl.module
  * The identity layer: key material, and the two calls that register it with the server.
  *
  * Loaded per platform alongside the module that binds [cut.the.crap.platform.CryptoProvider],
- * [cut.the.crap.platform.SymmetricCrypto] and [cut.the.crap.platform.IdentityKeyStore].
- * **iOS deliberately does not load it yet** — it has no implementation of those seams
- * (`doc/IDENTITY_SPEC.md` §3.2), and loading this module there would turn a missing binding into
- * a startup crash. The `CtcSignature` plugin resolves [RequestSigner] optionally for exactly that
- * reason, so an iOS build simply sends unsigned
- * requests until its implementations land.
+ * [cut.the.crap.platform.SymmetricCrypto] and [cut.the.crap.platform.IdentityKeyStore]:
+ * Bouncy Castle and the Android Keystore / a desktop file on the JVM targets, CryptoKit and the
+ * Keychain on iOS (`iosIdentityModule`). A target that loads this module without those three
+ * bindings fails at startup, which is the point — the `CtcSignature` plugin and
+ * `rememberIdentitySupported()` still resolve optionally, so leaving the module out entirely
+ * (as iOS did until `doc/IDENTITY_IOS_PLAN.md` T9) means unsigned requests and no identity UI.
  */
 val identityModule = module {
     singleOf(::IdentityManager)

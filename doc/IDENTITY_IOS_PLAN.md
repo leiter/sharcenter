@@ -96,7 +96,7 @@ Everything up to T12 can be done without B1/B2.
 
 ### iOS implementation
 
-- [ ] **T5. Swift CryptoKit signer.** `iosApp/iosApp/CryptoKitSigner.swift` conforming to the
+- [x] **T5. Swift CryptoKit signer.** `iosApp/iosApp/CryptoKitSigner.swift` conforming to the
   exported Kotlin `CryptoProvider` protocol — or, cleaner, a narrow Kotlin interface
   `Ed25519Native { publicKey(seed), sign(seed, msg), verify(pk, msg, sig) }` that Swift implements,
   wrapped by a Kotlin `IosCryptoProvider` that adds `randomBytes`/`sha256` (P2). Prefer the narrow
@@ -110,15 +110,17 @@ Everything up to T12 can be done without B1/B2.
   CryptoKit signatures are randomised (P6).
   *Test:* Swift XCTest target, or a Kotlin `iosTest` that receives the Swift implementation — see
   T9 for where it can run.
+  **Done** — `iosApp/iosApp/CryptoKitNative.swift` behind the Kotlin `NativeCrypto` interface (NSData in/out; methods named `edSign`/`gcmSeal`… because names shared with `IosCryptoProvider` made Kotlin/Native mangle the Swift labels). **Confirmed: CryptoKit signatures are randomised** (P6). `JvmCryptoProviderTest` verifies a CryptoKit signature with Bouncy Castle; `iosApp/iosAppTests` (new hosted XCTest target in the `iosApp` scheme) checks RFC 8032 keys, BC signatures, GCM TC16, the identity-file vector and the Keychain. **Those XCTests could not run from this session** — the simulator's `testmanagerd` cannot open its XPC listener here ("Operation not permitted"); run them with ⌘U in Xcode.
 
-- [ ] **T6. `IosCryptoProvider` (Kotlin, `shared/src/iosMain/.../platform/`).** `randomBytes` via
+- [x] **T6. `IosCryptoProvider` (Kotlin, `shared/src/iosMain/.../platform/`).** `randomBytes` via
   `SecRandomCopyBytes`, `sha256` via `CC_SHA256`, Ed25519 delegated to T5's interface; enforce the
   32/32/64 sizes and make `ed25519Verify` return false (never throw) on malformed input, as the
   interface requires.
   *Test:* `./gradlew :shared:iosSimulatorArm64Test` — SHA-256 known-answer ("abc"), sizes,
   malformed-input → false (Ed25519 parts via a fake `Ed25519Native` in Kotlin tests).
+  **Done** — `IosCryptoProvider` + `IosSymmetricCrypto` (PBKDF2 via `CCKeyDerivationPBKDF`; its password parameter is bound as `String`, so non-UTF-8 bytes are refused). `IosCryptoTest`: SHA-256, RFC 7914 and the umlaut PBKDF2 vector, size checks, malformed input.
 
-- [ ] **T7. `IosIdentityKeyStore` (Kotlin, `platform.Security`).** Generic-password item,
+- [x] **T7. `IosIdentityKeyStore` (Kotlin, `platform.Security`).** Generic-password item,
   service `cut.the.crap.sharecenter.identity`, account `seed`,
   `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronisable. `storeSeed` = delete +
   add (or update), `clear` = delete, `loadSeed` = copy-matching → null on `errSecItemNotFound`.
@@ -126,15 +128,17 @@ Everything up to T12 can be done without B1/B2.
   *Test:* `iosSimulatorArm64Test` round-trip (store/load/replace/clear). **Risk:** Keychain calls
   from the bare K/N test runner may fail with `errSecMissingEntitlement (-34018)`; if so, keep the
   logic behind a tiny `KeychainApi` seam unit-tested with a fake, and prove the real thing in T9.
+  **Done** — `KeychainItem` behind `SecretItem`; `IosIdentityKeyStore` tested with a fake. The bare K/N test binary gets `errSecNotAvailable` (-25291), so the real-Keychain test returns early there and lives in the XCTest target.
 
-- [ ] **T8. Fresh-install wipe (P5).** On startup, if `NSUserDefaults` lacks
+- [x] **T8. Fresh-install wipe (P5).** On startup, if `NSUserDefaults` lacks
   `identity.installMarker`, call `IosIdentityKeyStore.clear()` and set the marker. UserDefaults are
   deleted on uninstall; Keychain items are not — that asymmetry is the detection.
   Must run before anything reads the seed (first thing in `setupKoin`, or in the key store's init).
   *Test:* unit test with fake defaults + fake keychain: no marker → cleared + marker set;
   marker → untouched.
+  **Done** — `IosIdentityKeyStore.wipeIfFreshInstall`, first thing in `setupKoin`; a failed wipe leaves the marker unset so the next launch retries.
 
-- [ ] **T9. Wire it up.** `setupKoin(ed25519: Ed25519Native)` (required parameter — Kotlin default
+- [x] **T9. Wire it up.** `setupKoin(ed25519: Ed25519Native)` (required parameter — Kotlin default
   arguments do not bridge, see the `setupKoin` doc comment); `iosPlatformModule` binds
   `CryptoProvider` and `IdentityKeyStore`; load `identityModule` on iOS; `iOSApp.swift` passes
   `CryptoKitSigner()`. Update the doc comments that say iOS does not load it
@@ -143,10 +147,12 @@ Everything up to T12 can be done without B1/B2.
   In the simulator app: Settings → Identity appears, create → phrase → reset → restore works.
   *Test:* `./gradlew :shared:iosSimulatorArm64Test`, then build + run in the simulator
   (`fastlane build_simulator` or Xcode), exercised by hand or via UI automation.
+  **Done** — `setupKoin(nativeCrypto:)`, `iosIdentityModule`, `identityModule` on iOS; `IosKoinGraphTest`. The simulator app starts with it. Not yet exercised by hand: create → phrase → reset → restore.
 
 - [ ] **T10. Settings entry + Create/Join on iOS.** Nothing to change if T9 is right —
   `rememberIdentitySupported()` turns true by construction. Verify; and verify Create/Join now
   go through T2/T3.
+  *Implemented by construction (gate and Settings entry resolve now); not yet checked by hand in the simulator.*
 
 ### Identity export / import (P8, P9)
 
@@ -170,7 +176,7 @@ Everything up to T12 can be done without B1/B2.
   the app.
   **Done** — `e2cc6e0`. `IDENTITY_SPEC.md` §6.4; iterations are part of the AAD too.
 
-- [ ] **E2. `SymmetricCrypto` seam + implementations.** *(JVM half done in `e2cc6e0`: Bouncy Castle, not `javax.crypto` — see §6.4. iOS half open.)* New interface next to `CryptoProvider`
+- [x] **E2. `SymmetricCrypto` seam + implementations.** *(JVM half done in `e2cc6e0`: Bouncy Castle, not `javax.crypto` — see §6.4. iOS half done with T5/T6.)* New interface next to `CryptoProvider`
   (keep that one unchanged): `pbkdf2Sha256(password, salt, iterations, length)`,
   `aesGcmSeal(key, nonce, plaintext, aad)`, `aesGcmOpen(key, nonce, ciphertext, aad): ByteArray?`
   (null on auth failure — never throw for a wrong password).
@@ -179,6 +185,7 @@ Everything up to T12 can be done without B1/B2.
   `Ed25519Native` into a `NativeCrypto` interface rather than adding a second bridge).
   *Test:* one fixed vector (password, salt, nonce, seed → exact file bytes) asserted in
   `desktopTest` **and** `iosSimulatorArm64Test`; wrong password → null; flipped header byte → null.
+  **Done** — iOS half: `IosSymmetricCrypto` + CryptoKit AES.GCM; PBKDF2 vectors in `IosCryptoTest`, the file vector in the XCTest target (see T5 for why that has not run yet).
 
 - [x] **E3. `IdentityFile` (commonMain): `export(password)` / `import(bytes, password)`.**
   Pure logic over E2 + `IdentityManager`. Password rule: ≥ 10 characters, entered twice on export.
@@ -203,6 +210,7 @@ Everything up to T12 can be done without B1/B2.
   use it for E4. Android/desktop use the existing seam (SAF / file dialog).
   *Test:* simulator — export to Files, import from Files; the same `.ctcid` opens on desktop.
   If this lands, **R1 becomes "fix" instead of "hide"** for the library Import/Export.
+  *Mostly already there:* the open picker works on iOS (`asCopy = true`) and `UIFileSharingEnabled` shows Documents in Files. Added: the export notice names the place (`savedFilesLocation` — "Downloads" / "the Files app: On My iPhone › ShareCenter"). Not yet checked by hand.
 
 ### Account deletion (P10, P11) — needs B1
 
@@ -219,12 +227,14 @@ Everything up to T12 can be done without B1/B2.
   to an account that still exists.
   *Test:* repository + view-model tests for 204, 401, offline (nothing deleted locally).
   **Done** — identity-screen commit. `IdentityRepository.deleteAccount()`; `IdentityViewModel.deleteIdentity()` forgets the key only after 204 or `401 unknown_key`.
+
 - [x] **DEL3. Settings → Identity: "Delete identity"**, separate from "Reset identity" and clearly
   explained: delete = gone from the server, including N owned campaigns; reset = only forget it on
   this device. Typed confirmation ("DELETE") or a two-step confirm. Visible wherever an identity
   exists, all platforms.
   *Test:* headless compose test; integration test against the local server (T13).
   **Done** — identity-screen commit. Shown when the identity is registered. The owned-campaign count comes from `GET /api/campaigns/mine` (role `owner`), so DEL1 needs no preview endpoint.
+
 - [ ] **DEL4. Policy:** privacy policy "Deleting your data" → in-app deletion, email as fallback;
   App Review notes mention where the button is.
 
@@ -255,10 +265,14 @@ Everything up to T12 can be done without B1/B2.
 - [ ] **R1. Import/Export and Backup on iOS** (`FilePicker.ios.kt` returns nothing,
   `IosBackupManager` restore fails). With E5 done, wire the library Import/Export to the new
   file picker; whatever still does not work is hidden (pattern: `loginFlow.isSupported`).
-- [ ] **R2. Privacy manifest** `iosApp/iosApp/PrivacyInfo.xcprivacy`: no tracking, collected data
+  *Restore is hidden on iOS* (`BackupManager.canRestore`); library Import/Export uses the same working picker/save path. Not yet checked by hand.
+
+- [x] **R2. Privacy manifest** `iosApp/iosApp/PrivacyInfo.xcprivacy`: no tracking, collected data
   types as in R3, required-reason APIs (UserDefaults `CA92.1`, file timestamp `C617.1`, system
   boot time if used — check the linked framework with `nm`/Xcode's privacy report).
   Also for the Share Extension target.
+  **Done** — `iosApp/iosApp/PrivacyInfo.xcprivacy` (User ID, Name, Other User Content — linked, no tracking, app functionality; file timestamps C617.1, UserDefaults CA92.1 — checked with `nm`/`strings` on Shared.framework; no boot-time or disk-space APIs) and an empty one for the Share Extension.
+
 - [ ] **R3. Privacy texts after Track A.** `docs/privacy-policy.{md,html}`: drop "(Android)" from
   the identity parts, describe the identity file (stays with the user, encrypted) and in-app
   deletion (DEL4). App Privacy in App Store Connect (manual): **User ID**, **Name** (optional

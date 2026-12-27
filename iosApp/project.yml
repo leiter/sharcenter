@@ -22,6 +22,11 @@ targets:
       # Embeds ShareExtension.appex into the app bundle's PlugIns folder.
       - target: ShareExtension
         embed: true
+    # Shared scheme "iosApp" (fastlane builds it). `xcodebuild test -scheme iosApp` runs the unit
+    # tests in iosAppTests inside the app — CryptoKit and the Keychain need the signed host.
+    scheme:
+      testTargets:
+        - iosAppTests
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cut.the.crap.sharecenter
@@ -74,6 +79,36 @@ targets:
           export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home 2>/dev/null || echo /Users/$USER/android-studio-jbr/Contents/Home)}"
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+
+  # Unit tests hosted in the app (doc/IDENTITY_IOS_PLAN.md T5/T7/E2): CryptoKit through the Kotlin
+  # classes the app uses, against the vectors the JVM tests assert, and the real Keychain — both
+  # out of reach of `./gradlew :shared:iosSimulatorArm64Test`.
+  iosAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: iosAppTests
+    dependencies:
+      - target: iosApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cut.the.crap.sharecenter.tests
+        # XcodeGen would derive these from the target name (iosApp.app); the product is ShareCenter.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/ShareCenter.app/ShareCenter
+        BUNDLE_LOADER: $(TEST_HOST)
+        DEVELOPMENT_TEAM: K4K982LMZ9
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        # Compiles against Shared.framework; at run time the host app's copy is the one loaded.
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -framework
+          - Shared
 
   # The Share Extension: a tiny, pure-Swift app extension that captures a shared URL into the App
   # Group inbox. It does NOT link the Shared framework and needs no Gradle pre-build script — the

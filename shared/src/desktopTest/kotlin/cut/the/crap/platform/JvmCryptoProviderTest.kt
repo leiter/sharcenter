@@ -32,6 +32,24 @@ class JvmCryptoProviderTest {
         }
     }
 
+    /**
+     * A signature made by CryptoKit on iOS (seed 1…32), which signs with added randomness and so
+     * never reproduces the RFC 8032 bytes above. The server verifies with the same algorithm as
+     * this, so an iPhone's signatures are accepted. The iOS app tests check the reverse direction.
+     */
+    @Test
+    fun `verifies a CryptoKit signature`() {
+        val seed = ByteArray(32) { (it + 1).toByte() }
+        val publicKey = crypto.ed25519PublicKey(seed)
+        val message = "ctc cross-check".encodeToByteArray()
+        val signature = ("9011089f6998163490389fe9db9746ced215322e4f38c8c8a268d1d1adaf45a0" +
+            "ccc576d13df8805011c3cd78e64bf76aec8058a43ff99ed3ba126b749000e008").hexToBytes()
+
+        assertEquals("79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664", publicKey.toHex())
+        assertTrue(crypto.ed25519Verify(publicKey, message, signature))
+        assertFalse(crypto.ed25519Verify(publicKey, message, signature.copyOf().also { it[63] = (it[63] + 1).toByte() }))
+    }
+
     @Test
     fun `verifies its own signatures`() {
         val seed = crypto.randomBytes(ED25519_SEED_SIZE)

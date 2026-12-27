@@ -733,7 +733,9 @@ The server stores a random user ID, this device's public key and, if you enter o
     <string name="identity_file_replace_title">Replace this identity?</string>
     <string name="identity_file_replace_body">The identity on this device will be replaced by the one in the file. If you have not saved the current one (recovery phrase or identity file), it is gone for good.</string>
     <string name="identity_file_choose">Choose file</string>
-    <string name="identity_notice_file_exported">Identity file saved</string>
+    <string name="identity_notice_file_exported">Identity file saved to %1$s</string>
+    <string name="saved_files_location_downloads">Downloads</string>
+    <string name="saved_files_location_ios_files">the Files app: On My iPhone (or iPad) › ShareCenter</string>
     <string name="identity_notice_file_export_failed">Could not save the identity file.</string>
     <string name="identity_notice_file_imported">Identity imported</string>
     <string name="identity_notice_file_unreadable">Could not read that file.</string>

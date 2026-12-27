@@ -1,5 +1,6 @@
 package cut.the.crap.ui.content.settings
 
+import cut.the.crap.data.backup.BackupManager
 import cut.the.crap.ui.content.campaign.IDENTITY_ROUTE
 import cut.the.crap.platform.rememberFilePicker
 
@@ -112,6 +113,7 @@ fun SettingsScreen(
     val identitySupported = rememberIdentitySupported()
     val notifier: Notifier = koinInject()
     val loginFlow: LoginFlow = koinInject()
+    val backupManager: BackupManager = koinInject()
     var showPostsDateRangeDialog by remember { mutableStateOf(false) }
     var showLinksDateRangeDialog by remember { mutableStateOf(false) }
     var showPostsFavoriteFilterDialog by remember { mutableStateOf(false) }
@@ -473,15 +475,18 @@ fun SettingsScreen(
                 )
             }
 
-            item {
-                SettingsItem(
-                    icon = Icons.Default.Restore,
-                    title = stringResource(Res.string.settings_restore_database),
-                    subtitle = stringResource(Res.string.settings_restore_database_desc),
-                    onClick = {
-                        restoreFilePicker.launch()
-                    }
-                )
+            // Hidden where restoring cannot work (iOS), instead of offering an action that fails.
+            if (backupManager.canRestore) {
+                item {
+                    SettingsItem(
+                        icon = Icons.Default.Restore,
+                        title = stringResource(Res.string.settings_restore_database),
+                        subtitle = stringResource(Res.string.settings_restore_database_desc),
+                        onClick = {
+                            restoreFilePicker.launch()
+                        }
+                    )
+                }
             }
 
             item {
