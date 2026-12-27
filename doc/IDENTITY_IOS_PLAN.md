@@ -1,6 +1,8 @@
 # Identity on iOS, first-use identity, export/import and deletion — implementation plan
 
-Status: **planned 2026-12-26**; batches 1 and 2 done (2026-12-27, up to `3599c7d`), batch 3 next on the Linux machine (B1). Work top to bottom; each task lists the files it
+Status: **planned 2026-12-26**; batches 1 and 2 done (2026-12-27, up to `3599c7d`), **batch 3 done
+and deployed** (2026-12-27, `d8632af` here + `7469612` in the server repo). Next: the iOS half of
+T13 on the Mac, then batch 4. Work top to bottom; each task lists the files it
 touches, what "done" means, and the command that proves it. Tick the box and add the commit hash
 when a task lands.
 
@@ -38,12 +40,17 @@ visited Settings → Identity.
 
 ## 2. Before starting — needs you
 
-- [ ] **B1. The campaign server code.** The Flask server (`run_server.py`,
+- [x] **B1. The campaign server code.** The Flask server (`run_server.py`,
   `routes/identity.py`, `utils/ctc_sig.py`) is **not on this Mac**. Needed to *implement* DEL1 and
   to run the integration tests (`CTC_SERVER=http://127.0.0.1:5099`). Where is it? (Testing against
   production `cutthecrap.link` instead would leave throw-away identities to clean up, and DEL1
   must exist there before any client ships the delete button.)
-  **Answered (2026-12-27): the server code is on the Linux machine.** Batch 3 runs there:
+  **Answered (2026-12-27): the server code is on the Linux machine**, at
+  `~/Musik/git_2025/server/cut.the.crap` — a **separate git repo (branch `master`) with no remote**,
+  so it is never carried by this repo's pull or push. Two corrections to the steps below, found on
+  arrival: there is **no `run_server.py`** (the entry point is `__init__.py`, host and port from
+  `FLASK_HOST`/`FLASK_PORT`, default `192.168.178.26:5000`), and the server tests are standalone
+  scripts (`python3 test_campaigns.py`), not a pytest suite. Batch 3 runs there:
   1. `git pull` this repo next to the server; read DEL1 below and `IDENTITY_SPEC.md` §5/§6.3.
   2. Implement `DELETE /api/users/me` with server tests; mind `deploy.sh`'s allowlist (§3.2).
   3. Start it locally on port 5099 and run the client suite against it:
@@ -225,13 +232,34 @@ Everything up to T12 can be done without B1/B2.
 
 ### Account deletion (P10, P11) — needs B1
 
-- [ ] **DEL1. Server: `DELETE /api/users/me`** (signed). In one transaction: delete owned campaigns
-  (items, invites, memberships, claims), remove the user's memberships elsewhere, delete all
-  `user_key` rows and the `user` row. → `204`. A later request with the deleted key → `401
+- [x] **DEL1. Server: `DELETE /api/users/me`** (signed). ~~In one transaction:~~ delete owned
+  campaigns (items, invites, memberships, claims), remove the user's memberships elsewhere, delete
+  all `user_key` rows and the `user` row. → `204`. A later request with the deleted key → `401
   unknown_key`. (No preview endpoint needed: the client counts `role == "owner"` in
   `GET /api/campaigns/mine`.)
   Server tests in its own suite; mind `deploy.sh`'s allowlist (`IDENTITY_SPEC.md` §3.2 warning).
   Update `IDENTITY_SPEC.md` §5 and §6.3.
+  **Done** — server repo `7469612`, spec and client test `d8632af`, **deployed to
+  `cutthecrap.link` 2026-12-27** (`apache2ctl graceful`; the app runs embedded, so the deploy alone
+  would have kept serving the old code). `test_campaigns.py` 80 → 108 checks, 0 failures.
+  Three things the plan had wrong or left open:
+  - **"In one transaction" is impossible.** Identity and campaigns are separate SQLite files
+    (`config.IDENTITY_DB` / `config.CAMPAIGN_DB`), and sqlite cannot reference across databases.
+    It is two transactions: campaign store first, identity store second, because the other order
+    leaves campaigns whose `owner_id` no longer exists — the state P11 exists to prevent. An
+    unreachable campaign store is therefore `503` with nothing deleted, not "then just the
+    identity". Covered by a test.
+  - **New: `409 featured_campaign`.** The curated Abu-Safiya campaign is owned by an ordinary
+    `user_id` (production: `4kQs7ryN…`, display name "Operator"). Without a guard, that identity
+    tapping "Delete identity" would take the app's only bundled campaign away from everyone,
+    anonymous callers included. Deleting is refused until the campaign is transferred. Affects
+    only an operator identity. **The client shows this as a generic error** — DEL3's dialog has no
+    wording for it; worth a string if an operator ever uses the app's delete button.
+  - **Invites created elsewhere go too.** A code whose `created_by` no longer exists would keep
+    handing out memberships. `completion_count` stays (user-less aggregate, §2.1).
+  No `deploy.sh` change was needed: `routes/identity.py`, `utils/identity_store.py`,
+  `utils/campaign_store.py` and `routes/campaigns.py` are all already in its allowlist, and no new
+  module was added.
 - [x] **DEL2. Client: `IdentityRepository.deleteAccount()`** then `IdentityManager.reset()` and
   clear cached registration state (T2). Server deletion first; the local key is forgotten only
   after `204` (or `401 unknown_key`, which means already gone) — otherwise the user loses the key
@@ -259,8 +287,18 @@ Everything up to T12 can be done without B1/B2.
   :app:testDebugUnitTest` all green; `./gradlew :shared:linkReleaseFrameworkIosArm64` links
   (~15 min, 8 GB Mac — nothing else heavy running).
 
-- [ ] **T13. End-to-end against a server (needs B1, B2).**
-  - desktop: `CTC_SERVER=… ./gradlew :shared:desktopTest --tests '*IntegrationTest'`;
+- [ ] **T13. End-to-end against a server (needs B1, B2).** *Desktop half done 2026-12-27; the iOS
+  bullets need a Mac or a TestFlight build — and note that `MainViewController.kt:56` hardcodes
+  `CAMPAIGN_BASE_URL = "https://cutthecrap.link"` as a `const val` with no runtime override, so
+  pointing an iOS build at a local server means editing Kotlin and rebuilding (plus an ATS
+  exception for cleartext HTTP). Testing iOS against production works without a rebuild.*
+  - [x] desktop: `CTC_SERVER=http://127.0.0.1:5099 ./gradlew :shared:desktopTest` — **497 tests, 0
+    failures, 6 skipped** (the skips are the pre-existing `LinksViewModelTest` ones, not the
+    integration tests: all 10 ran). The local server was started with
+    `FLASK_HOST=127.0.0.1 FLASK_PORT=5099 python3 __init__.py` and `IDENTITY_DIR`/`CAMPAIGN_DIR`
+    pointed at a scratch directory, with `scripts/import_abu_safiya.py --owner <id>` run against it.
+    Also probed directly against deployed production: register → ping → delete (`204`) → ping
+    (`401 unknown_key`) → delete again (`401`), leaving no throw-away identity behind.
   - iOS app pointed at the same server: first-use create → campaign created; join with an invite
     code from the desktop/Android identity; reset; reinstall → old identity gone (T8); restore by
     phrase → same `user_id`;
