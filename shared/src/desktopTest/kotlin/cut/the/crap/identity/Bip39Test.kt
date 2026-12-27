@@ -87,11 +87,20 @@ class Bip39Test {
     @Test
     fun `rejects a phrase with two words transposed`() {
         // The checksum's real job: catching a phrase copied back in the wrong order.
-        val words = bip39.encode(JvmCryptoProvider().randomBytes(32)).toMutableList()
-        val swapped = words[0]
-        words[0] = words[1]
-        words[1] = swapped
-        assertIs<MnemonicResult.ChecksumMismatch>(bip39.decode(words.joinToString(" ")))
+        //
+        // The two vectors are fixed, not random, for two reasons. A random phrase can open with
+        // the same word twice, which makes the swap a no-op; and an 8-bit checksum lets a real
+        // transposition slip through about once in 256, so a random seed would fail this test
+        // roughly that often. Both vectors below are known to break their checksum when their
+        // first two words change places.
+        transposableVectors.forEach { phrase ->
+            val words = phrase.split(" ").toMutableList()
+            check(words[0] != words[1]) { "the swap must actually change the phrase" }
+            val swapped = words[0]
+            words[0] = words[1]
+            words[1] = swapped
+            assertIs<MnemonicResult.ChecksumMismatch>(bip39.decode(words.joinToString(" ")))
+        }
     }
 
     private companion object {
@@ -112,6 +121,12 @@ class Bip39Test {
             ByteArray(32) { 0xff.toByte() } to
                 "zoo ".repeat(23) + "vote",
         ).map { (seed, phrase) -> seed to phrase.trim() }
+
+        /**
+         * The published vectors whose phrase begins with two *different* words, and whose
+         * checksum is known to fail once those two are transposed.
+         */
+        val transposableVectors: List<String> = listOf(vectors[1].second, vectors[2].second)
     }
 }
 
