@@ -1,6 +1,6 @@
 # Identity on iOS, first-use identity, export/import and deletion — implementation plan
 
-Status: **planned 2026-12-26**, not started. Work top to bottom; each task lists the files it
+Status: **planned 2026-12-26**; batches 1 and 2 done (2026-12-27, up to `3599c7d`), batch 3 next on the Linux machine (B1). Work top to bottom; each task lists the files it
 touches, what "done" means, and the command that proves it. Tick the box and add the commit hash
 when a task lands.
 
@@ -43,6 +43,17 @@ visited Settings → Identity.
   to run the integration tests (`CTC_SERVER=http://127.0.0.1:5099`). Where is it? (Testing against
   production `cutthecrap.link` instead would leave throw-away identities to clean up, and DEL1
   must exist there before any client ships the delete button.)
+  **Answered (2026-12-27): the server code is on the Linux machine.** Batch 3 runs there:
+  1. `git pull` this repo next to the server; read DEL1 below and `IDENTITY_SPEC.md` §5/§6.3.
+  2. Implement `DELETE /api/users/me` with server tests; mind `deploy.sh`'s allowlist (§3.2).
+  3. Start it locally on port 5099 and run the client suite against it:
+     `CTC_SERVER=http://127.0.0.1:5099 ./gradlew :shared:desktopTest` (the 6 otherwise-skipped
+     tests in `IdentityIntegrationTest`/`CampaignIntegrationTest`; the campaign one needs the
+     Abu-Safiya campaign imported — see its doc comment).
+  4. Deploy to `cutthecrap.link` before any build with the Delete button ships (Play or App Store).
+  5. Shared-code changes made on Linux are not compiled for iOS there — run
+     `./gradlew :shared:iosSimulatorArm64Test` on the Mac afterwards.
+  The iOS end of T13 (simulator/device against that server) stays on the Mac.
 - [ ] **B2. A physical iPhone/iPad for T13**, or accept simulator-only testing for the Keychain
   part (the simulator Keychain behaves the same for this use, but App Store builds are only
   proven on a device / TestFlight).
