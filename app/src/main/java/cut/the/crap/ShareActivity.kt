@@ -540,7 +540,7 @@ private fun CampaignPostPickerDialog(
     onDismiss: () -> Unit
 ) {
     var campaigns by remember { mutableStateOf<List<Campaign>?>(null) }
-    val lastCountryByCampaign by countryHistoryRepository.lastCountryByCampaign
+    val usageByCampaign by countryHistoryRepository.usageByCampaign
         .collectAsState(initial = emptyMap())
 
     LaunchedEffect(Unit) {
@@ -557,7 +557,7 @@ private fun CampaignPostPickerDialog(
                 campaigns = campaigns,
                 onPick = onPick,
                 modifier = Modifier.fillMaxWidth(),
-                lastCountryByCampaign = lastCountryByCampaign,
+                usageByCampaign = usageByCampaign,
             )
         },
         confirmButton = {},

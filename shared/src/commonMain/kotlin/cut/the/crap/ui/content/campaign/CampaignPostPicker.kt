@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cut.the.crap.data.preferences.CountryUse
 import cut.the.crap.data.rest.campaign.Campaign
 import cut.the.crap.data.rest.campaign.CampaignCountry
 import cut.the.crap.data.rest.campaign.CampaignPost
@@ -40,7 +41,7 @@ import cut.the.crap.shared.resources.campaign_country_search_empty
 import cut.the.crap.shared.resources.campaign_country_search_hint
 import cut.the.crap.shared.resources.campaign_picker_back_to_countries
 import cut.the.crap.shared.resources.campaign_picker_country_posts
-import cut.the.crap.shared.resources.campaign_picker_last_used
+import cut.the.crap.shared.resources.campaign_picker_used_times
 import cut.the.crap.shared.resources.share_edit_dialog_campaign_picker_empty
 import cut.the.crap.ui.components.SearchField
 import org.jetbrains.compose.resources.pluralStringResource
@@ -85,7 +86,7 @@ fun CampaignPostPickerBody(
     campaigns: List<Campaign>?,
     onPick: (CampaignPostPick) -> Unit,
     modifier: Modifier = Modifier,
-    lastCountryByCampaign: Map<String, String> = emptyMap(),
+    usageByCampaign: Map<String, Map<String, CountryUse>> = emptyMap(),
 ) {
     // Survives rotation: this sits in a dialog over a transparent activity, and losing a typed
     // query to a rotation would send the user back to scrolling.
@@ -102,16 +103,17 @@ fun CampaignPostPickerBody(
     // Flattened across campaigns: the user is looking for a country, and which campaign it belongs
     // to is an answer, not a question they want to navigate. Countries without posts are dropped —
     // there is nothing here to pick from them.
-    val entries: List<CountryEntry> = remember(campaigns, lastCountryByCampaign) {
+    val entries: List<CountryEntry> = remember(campaigns, usageByCampaign) {
         campaigns.flatMap { campaign ->
-            val remembered = lastCountryByCampaign[campaign.id]
+            val usage = usageByCampaign[campaign.id].orEmpty()
             campaign.countriesWithPosts.map { country ->
-                CountryEntry(campaign, country, isLastUsed = country.countryCode == remembered)
+                CountryEntry(campaign, country, use = usage[country.countryCode])
             }
         }
-            // The country last taken from each campaign first, the campaign's own registry order
-            // behind it. A stable sort, so everything else keeps the order the campaign chose.
-            .sortedByDescending { it.isLastUsed }
+            // Most recently used first, use count deciding within a day, and the campaign's own
+            // registry order left intact underneath — see byCountryUsage for why recency is
+            // compared in whole days.
+            .sortedWith(byCountryUsage { it.use })
     }
 
     if (entries.isEmpty()) {
@@ -194,8 +196,8 @@ fun CampaignPostPickerBody(
 private data class CountryEntry(
     val campaign: Campaign,
     val country: CampaignCountry,
-    /** The country last picked in this campaign: sorted to the top and labelled as such. */
-    val isLastUsed: Boolean = false,
+    /** How this country has been used in this campaign, or null if it never has. */
+    val use: CountryUse? = null,
 ) {
     /** Unique across campaigns: two campaigns can both cover "it". */
     val key: String get() = campaign.id + "/" + country.countryCode
@@ -211,12 +213,28 @@ private data class CountryEntry(
 /** Flag and name, as one string, for a heading that is read aloud as the country's name. */
 private val CampaignCountry.displayName: String get() = "$flag $countryName"
 
+/**
+ * Narrows to the countries answering [query] and ranks them: how well the text matches first, how
+ * much the country is used second.
+ *
+ * Both halves matter and neither alone is enough. Tier first, because a typed query is an
+ * instruction — "de" must not answer Sweden just because Sweden is used constantly. Usage second,
+ * because within one tier the payload order is arbitrary to the person reading it, and the country
+ * they keep coming back to is the likeliest answer.
+ *
+ * Reuses the shared matcher rather than re-stating its rules: name anywhere, code as a prefix,
+ * accents and case folded.
+ */
 private fun List<CountryEntry>.filterByCountrySearch(query: String): List<CountryEntry> {
-    // Reuses the shared matcher rather than re-stating its rules: name anywhere, code as a prefix,
-    // accents and case folded.
     val needle = query.foldForSearch()
     if (needle.isEmpty()) return this
-    return filter { it.country.matchesFoldedSearch(needle) }
+    return map { it to it.country.matchTier(needle) }
+        .filter { (_, tier) -> tier != CountryMatch.NONE }
+        .sortedWith(
+            compareBy<Pair<CountryEntry, CountryMatch>> { (_, tier) -> tier.ordinal }
+                .then(byCountryUsage { (entry, _) -> entry.use }),
+        )
+        .map { (entry, _) -> entry }
 }
 
 @Composable
@@ -238,16 +256,22 @@ private fun CountryPickRow(entry: CountryEntry, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
+            val languages = country.languages.joinToString(", ") { it.uppercase() }
             Text(
-                // Says why this row is at the top; without it the reordering looks arbitrary.
-                if (entry.isLastUsed) {
-                    stringResource(Res.string.campaign_picker_last_used) + " · " +
-                        country.languages.joinToString(", ") { it.uppercase() }
+                // Says why this row is where it is; without it the reordering looks arbitrary.
+                // The count carries the recency implicitly: the order is already recency-first, so
+                // the top-most row bearing a count is the most recent one.
+                if (entry.use != null) {
+                    pluralStringResource(
+                        Res.plurals.campaign_picker_used_times,
+                        entry.use.count,
+                        entry.use.count,
+                    ) + " · " + languages
                 } else {
-                    country.languages.joinToString(", ") { it.uppercase() }
+                    languages
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = if (entry.isLastUsed) MaterialTheme.colorScheme.primary
+                color = if (entry.use != null) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

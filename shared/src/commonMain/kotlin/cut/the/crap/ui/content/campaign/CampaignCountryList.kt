@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cut.the.crap.data.preferences.CountryUse
 import cut.the.crap.data.rest.campaign.CampaignCountry
 import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.campaign_country_languages
@@ -75,15 +76,44 @@ internal fun List<CampaignCountry>.applySearch(query: String): List<CampaignCoun
 }
 
 /**
- * Whether this country answers [foldedNeedle] — a query already put through [foldForSearch].
+ * How well a country answers [foldedNeedle] — a query already put through [foldForSearch].
  *
- * The rule itself, for callers holding one country rather than a list (the share picker groups
- * countries with their campaign, so it cannot filter a bare `List<CampaignCountry>`). Takes the
- * needle pre-folded so filtering a list does that work once rather than per country.
+ * Ordered best first, so the share picker can rank its matches by tier before falling back to how
+ * much the country is used. Which countries match at all is unchanged from the single-predicate
+ * version this replaced: [NONE] holds exactly when neither the name contains the needle nor the
+ * code starts with it.
+ *
+ * [EXACT_CODE] outranks everything because a two-letter query is almost always a country code
+ * typed on purpose: "de" means Germany, not "every name containing de".
  */
+internal enum class CountryMatch {
+    EXACT_CODE,
+    NAME_PREFIX,
+    CODE_PREFIX,
+    NAME_CONTAINS,
+    NONE,
+}
+
+/**
+ * The matching rule itself, for callers holding one country rather than a list (the share picker
+ * groups countries with their campaign, so it cannot filter a bare `List<CampaignCountry>`). Takes
+ * the needle pre-folded so filtering a list does that work once rather than per country.
+ */
+internal fun CampaignCountry.matchTier(foldedNeedle: String): CountryMatch {
+    val name = countryName.foldForSearch()
+    val code = countryCode.foldForSearch()
+    return when {
+        code == foldedNeedle -> CountryMatch.EXACT_CODE
+        name.startsWith(foldedNeedle) -> CountryMatch.NAME_PREFIX
+        code.startsWith(foldedNeedle) -> CountryMatch.CODE_PREFIX
+        name.contains(foldedNeedle) -> CountryMatch.NAME_CONTAINS
+        else -> CountryMatch.NONE
+    }
+}
+
+/** Whether this country answers [foldedNeedle] at all. */
 internal fun CampaignCountry.matchesFoldedSearch(foldedNeedle: String): Boolean =
-    countryName.foldForSearch().contains(foldedNeedle) ||
-        countryCode.foldForSearch().startsWith(foldedNeedle)
+    matchTier(foldedNeedle) != CountryMatch.NONE
 
 /** Lowercase, trimmed, and with the Latin accents the campaign's country names actually use. */
 internal fun String.foldForSearch(): String = trim().lowercase().map { ACCENTS[it] ?: it }.joinToString("")
@@ -106,6 +136,29 @@ private val ACCENTS: Map<Char, Char> = buildMap {
     "ť".forEach { put(it, 't') }
     "ď".forEach { put(it, 'd') }
 }
+
+/** A day's worth of millis — the bucket width [byCountryUsage] compares recency in. */
+private const val MILLIS_PER_DAY = 86_400_000L
+
+/**
+ * Orders by **recency first, use count second**: the country used most recently comes first, and
+ * the counter separates countries used on the same day.
+ *
+ * Recency is compared in whole days on purpose. At millisecond resolution two picks are never
+ * equal, so a count-as-tiebreaker would be dead code — the counter would never decide anything and
+ * a single detour would still bury a country used a hundred times. Bucketing by day is what makes
+ * "I used these three today, and this is the one I use constantly" come out in that order.
+ *
+ * The buckets are UTC days rather than local ones. Every timestamp compared here comes from the
+ * same clock, so the only effect is where the boundary falls for someone sharing around midnight —
+ * against needing a time zone in `commonMain` for a tiebreak, that is the cheaper trade.
+ *
+ * Countries never used sort last, among themselves in whatever order they came in: `sortedWith` is
+ * stable, so the campaign's own registry order survives underneath this.
+ */
+internal fun <T> byCountryUsage(use: (T) -> CountryUse?): Comparator<T> =
+    compareByDescending<T> { item -> use(item)?.let { it.lastUsedAtMillis.floorDiv(MILLIS_PER_DAY) } ?: Long.MIN_VALUE }
+        .thenByDescending { item -> use(item)?.count ?: 0 }
 
 internal fun List<CampaignCountry>.applySort(sort: CountrySort) = when (sort) {
     // The campaign's own registry order puts the primary countries first.

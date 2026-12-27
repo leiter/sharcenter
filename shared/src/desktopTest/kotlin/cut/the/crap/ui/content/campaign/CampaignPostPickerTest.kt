@@ -1,5 +1,6 @@
 package cut.the.crap.ui.content.campaign
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import cut.the.crap.data.preferences.CountryUse
 import cut.the.crap.data.rest.campaign.Campaign
 import cut.the.crap.data.rest.campaign.CampaignCountry
 import cut.the.crap.data.rest.campaign.CampaignPost
@@ -184,37 +186,114 @@ class CampaignPostPickerTest {
         onAllNodesWithText("Italia").assertCountEquals(2)
     }
 
-    // --- The remembered country ---------------------------------------------------------------
+    // --- Usage ranking ------------------------------------------------------------------------
     //
     // One person answers posts for one country over and over, so the list being searched almost
     // always has a near-certain answer in it. These pin that the answer is offered rather than
-    // imposed: first in the list and labelled, never auto-picked.
+    // imposed: ranked to the top and labelled, never auto-picked.
+
+    private val day = 86_400_000L
+    private val now = 1_700_000_000_000L
+
+    private fun used(count: Int, daysAgo: Int = 0) = CountryUse(count, now - daysAgo * day)
+
+    private fun ComposeUiTest.yOf(text: String) =
+        onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
 
     @Test
-    fun `the country last used is listed first, ahead of registry order`() = runComposeUiTest {
+    fun `the country used most recently is listed first, ahead of registry order`() = runComposeUiTest {
         setContent {
             CampaignPostPickerBody(
                 campaigns = listOf(campaign),
                 onPick = {},
-                lastCountryByCampaign = mapOf("abu-safiya" to "ch"),
+                usageByCampaign = mapOf("abu-safiya" to mapOf("ch" to used(count = 1))),
             )
         }
-        // Italy leads the campaign's own registry order; Switzerland was last used, so it leads
-        // now. Asserted by where the rows actually sit, not by their presence.
-        val swiss = onNodeWithText("Schweiz").fetchSemanticsNode().positionInRoot.y
-        val italy = onNodeWithText("Italia").fetchSemanticsNode().positionInRoot.y
-        assertTrue(swiss < italy, "last-used country must sort above registry order ($swiss, $italy)")
-        onNodeWithText("Last used · DE, FR").assertIsDisplayed()
+        // Italy leads the campaign's own registry order; Switzerland was used, so it leads now.
+        // Asserted by where the rows actually sit, not by their presence.
+        assertTrue(yOf("Schweiz") < yOf("Italia"), "a used country must sort above registry order")
+        onNodeWithText("Used 1 time · DE, FR").assertIsDisplayed()
     }
 
     @Test
-    fun `the remembered country is still only offered, never picked for you`() = runComposeUiTest {
+    fun `recency wins over a higher count from an earlier day`() = runComposeUiTest {
+        // The ordering rule, stated: recency first. Austria was used once today, Switzerland forty
+        // times but not since yesterday.
+        setContent {
+            CampaignPostPickerBody(
+                campaigns = listOf(campaign),
+                onPick = {},
+                usageByCampaign = mapOf(
+                    "abu-safiya" to mapOf(
+                        "ch" to used(count = 40, daysAgo = 1),
+                        "at" to used(count = 1, daysAgo = 0),
+                    ),
+                ),
+            )
+        }
+        assertTrue(yOf("Österreich") < yOf("Schweiz"), "today's country must lead yesterday's")
+        assertTrue(yOf("Schweiz") < yOf("Italia"), "both used countries lead the unused one")
+    }
+
+    @Test
+    fun `the count decides between countries used on the same day`() = runComposeUiTest {
+        // And this is what the counter is for. Both were used today, hours apart; the one used far
+        // more often leads, which a last-one-wins rule could never express.
+        setContent {
+            CampaignPostPickerBody(
+                campaigns = listOf(campaign),
+                onPick = {},
+                usageByCampaign = mapOf(
+                    "abu-safiya" to mapOf(
+                        "ch" to CountryUse(count = 12, lastUsedAtMillis = now - 6 * 3_600_000L),
+                        "at" to CountryUse(count = 2, lastUsedAtMillis = now),
+                    ),
+                ),
+            )
+        }
+        assertTrue(yOf("Schweiz") < yOf("Österreich"), "same day: the more-used country leads")
+        onNodeWithText("Used 12 times · DE, FR").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an exact code match outranks a heavily used substring match`() = runComposeUiTest {
+        // A typed query is an instruction, not a hint. "ch" is Switzerland's code and also sits
+        // inside "Österreich", so both match — and the exact code must win even though Austria is
+        // the country this person uses constantly.
+        setContent {
+            CampaignPostPickerBody(
+                campaigns = listOf(campaign),
+                onPick = {},
+                usageByCampaign = mapOf("abu-safiya" to mapOf("at" to used(count = 99))),
+            )
+        }
+        onNodeWithTag(CAMPAIGN_PICKER_SEARCH_TAG).performTextInput("ch")
+        assertTrue(yOf("Schweiz") < yOf("Österreich"), "the exact code match must lead the usage order")
+    }
+
+    @Test
+    fun `within one match tier the more-used country leads`() = runComposeUiTest {
+        setContent {
+            CampaignPostPickerBody(
+                campaigns = listOf(campaign),
+                onPick = {},
+                usageByCampaign = mapOf("abu-safiya" to mapOf("ch" to used(count = 5))),
+            )
+        }
+        // "e" sits inside both Schweiz and Österreich and starts neither, so both land in the same
+        // tier and only usage can separate them. Italia drops out entirely.
+        onNodeWithTag(CAMPAIGN_PICKER_SEARCH_TAG).performTextInput("e")
+        assertTrue(yOf("Schweiz") < yOf("Österreich"), "equal tiers fall back to usage")
+    }
+
+    @Test
+    fun `a used country is still only offered, never picked for you`() = runComposeUiTest {
         var picked: CampaignPostPick? = null
         setContent {
             CampaignPostPickerBody(
                 campaigns = listOf(campaign),
                 onPick = { picked = it },
-                lastCountryByCampaign = mapOf("abu-safiya" to "it"),
+                usageByCampaign = mapOf("abu-safiya" to mapOf("it" to used(count = 3))),
             )
         }
         assertNull(picked, "opening the picker must not pick anything on its own")
@@ -222,26 +301,26 @@ class CampaignPostPickerTest {
     }
 
     @Test
-    fun `a remembered country from another campaign does not promote this one`() = runComposeUiTest {
+    fun `usage from another campaign does not promote this one`() = runComposeUiTest {
         setContent {
             CampaignPostPickerBody(
                 campaigns = listOf(campaign),
                 onPick = {},
-                // Same country code, different campaign: membership is plural and the preference
-                // is per campaign.
-                lastCountryByCampaign = mapOf("gaza-politik" to "ch"),
+                // Same country code, different campaign: membership is plural and the history is
+                // per campaign.
+                usageByCampaign = mapOf("gaza-politik" to mapOf("ch" to used(count = 9))),
             )
         }
-        onNodeWithText("Last used · DE, FR").assertDoesNotExist()
+        onNodeWithText("Used 9 times · DE, FR").assertDoesNotExist()
     }
 
     @Test
-    fun `a remembered country that the campaign no longer covers is ignored`() = runComposeUiTest {
+    fun `usage for a country the campaign no longer covers is ignored`() = runComposeUiTest {
         setContent {
             CampaignPostPickerBody(
                 campaigns = listOf(campaign),
                 onPick = {},
-                lastCountryByCampaign = mapOf("abu-safiya" to "xx"),
+                usageByCampaign = mapOf("abu-safiya" to mapOf("xx" to used(count = 4))),
             )
         }
         // No crash, no empty list, no phantom row — just the ordinary list.
