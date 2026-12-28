@@ -35,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -602,6 +603,10 @@ private fun IdentityFileCard(state: IdentityUiState, viewModel: IdentityViewMode
     var exporting by remember { mutableStateOf(false) }
     var confirmingReplace by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<PlatformUri?>(null) }
+    // Set when the replace confirmation asks for the picker. The picker opens only after that
+    // dialog has left the screen: on iOS, Compose dialogs live in a window of their own that is
+    // hidden as the dialog closes, and a picker opened in the same tap went with it.
+    var pickAfterConfirm by remember { mutableStateOf(false) }
     // `*/*`: a `.ctcid` file has no registered type, so providers report it as
     // application/octet-stream or not at all; filtering would hide it.
     val picker = rememberFilePicker(mimeTypes = listOf("*/*")) { uris -> picked = uris.firstOrNull() }
@@ -641,9 +646,18 @@ private fun IdentityFileCard(state: IdentityUiState, viewModel: IdentityViewMode
             onDismiss = { confirmingReplace = false },
             onConfirm = {
                 confirmingReplace = false
-                picker.launch()
+                pickAfterConfirm = true
             },
         )
+    }
+    if (pickAfterConfirm) {
+        LaunchedEffect(Unit) {
+            // Two frames: one to drop the dialog from composition, one for the platform to hide it.
+            withFrameNanos { }
+            withFrameNanos { }
+            pickAfterConfirm = false
+            picker.launch()
+        }
     }
     picked?.let { uri ->
         PasswordDialog(

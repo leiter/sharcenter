@@ -32,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -126,7 +127,12 @@ fun CampaignTabsScreen(
     var searchExpanded by remember { mutableStateOf(false) }
 
     val campaigns = state.campaigns
-    val pagerState = rememberPagerState(pageCount = { campaigns.size })
+    // The pager evaluates pageCount and the key lambda below outside composition, from a derived
+    // state. Both must read the *same* list: a plain capture left the key lambda on the old list
+    // while the page count already came from the new one, so growing from one campaign to two
+    // (create or join) indexed past the end and crashed (iOS build 4). One State, read by both.
+    val pagerCampaigns by rememberUpdatedState(campaigns)
+    val pagerState = rememberPagerState(pageCount = { pagerCampaigns.size })
 
     // The list can shrink under the pager (a campaign left or deleted, or a failed refresh served
     // from a shorter cache). Pager keeps its page index, so clamp it rather than let it point past
@@ -319,9 +325,9 @@ fun CampaignTabsScreen(
                     modifier = Modifier.fillMaxSize(),
                     // Keyed on the campaign id, not the index: a refresh that reorders or removes
                     // campaigns would otherwise hand one page's state to another campaign.
-                    key = { index -> campaigns[index].id },
+                    key = { index -> pagerCampaigns.getOrNull(index)?.id ?: index },
                 ) { page ->
-                    val campaignId = campaigns[page].id
+                    val campaignId = pagerCampaigns.getOrNull(page)?.id ?: return@HorizontalPager
                     CampaignDetailContent(
                         campaignId = campaignId,
                         // Keyed per campaign, so each tab gets its own view model and the host's

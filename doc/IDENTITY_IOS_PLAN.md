@@ -61,10 +61,10 @@ visited Settings → Identity.
   5. Shared-code changes made on Linux are not compiled for iOS there — run
      `./gradlew :shared:iosSimulatorArm64Test` on the Mac afterwards.
   The iOS end of T13 (simulator/device against that server) stays on the Mac.
-- [ ] **B2. A physical iPhone/iPad for T13**, or accept simulator-only testing for the Keychain
+- [x] **B2. A physical iPhone/iPad for T13** — an iPhone (iPhone11,2, iOS 18.7) with TestFlight; the desktop app is the second device., or accept simulator-only testing for the Keychain
   part (the simulator Keychain behaves the same for this use, but App Store builds are only
   proven on a device / TestFlight).
-- [ ] **B3. Wording sign-off** for the first-use screen (T3) — draft text is in T3.
+- [x] **B3. Wording sign-off** for the first-use screen (T3) — draft text is in T3. **Signed off 2026-12-28** on build 4.
 
 Everything up to T12 can be done without B1/B2.
 
@@ -167,7 +167,13 @@ Everything up to T12 can be done without B1/B2.
   (`fastlane build_simulator` or Xcode), exercised by hand or via UI automation.
   **Done** — `setupKoin(nativeCrypto:)`, `iosIdentityModule`, `identityModule` on iOS; `IosKoinGraphTest`. The simulator app starts with it. Not yet exercised by hand: create → phrase → reset → restore.
 
-- [ ] **T10. Settings entry + Create/Join on iOS.** Nothing to change if T9 is right —
+- [ ] **T10. Settings entry + Create/Join on iOS.** *Hand test, build 4 (2026-12-28):* reinstall
+  wipe ✓ ("No identity yet"), consent dialog ✓, identity created and registered ✓, campaign
+  created on the server ✓ — **but the app crashed right after Create**: the campaign pager's key
+  lambda held the old one-campaign list while the page count was already two
+  (`IndexOutOfBoundsException`, all platforms, reproduced in `CampaignScreensTest`). Fixed for
+  build 5. Rename and recovery phrase ✓. Join still to test on build 5 (same crash path).
+  Original task: Nothing to change if T9 is right —
   `rememberIdentitySupported()` turns true by construction. Verify; and verify Create/Join now
   go through T2/T3.
   *Implemented by construction (gate and Settings entry resolve now); not yet checked by hand in the simulator.*
@@ -222,7 +228,11 @@ Everything up to T12 can be done without B1/B2.
   *Test:* headless compose test for both confirmations and the replace warning.
   **Done** — identity-screen commit. Export is saved with `FileAccess.saveToDownloads` (Downloads on Android, app Documents on iOS — E5 must make that folder visible in Files). Import uses `rememberFilePicker("*/*")`. No separate *Export first* button: the replace warning says to save the current identity first, and the export button is on the same card.
 
-- [ ] **E5. File save/open on iOS.** The iOS file seam returns nothing today (`FilePicker.ios.kt`),
+- [ ] **E5. File save/open on iOS.** *Hand test, build 4 (2026-12-28):* export ✓; **import: "Choose
+  file" did nothing** — Compose shows dialogs in a window of its own, and the picker was presented
+  from that window as the replace confirmation closed it. Fixed for build 5: `topViewController()`
+  uses the highest *visible* window, and the identity import waits two frames after the dialog
+  closes. Retest on build 5. Original task: The iOS file seam returns nothing today (`FilePicker.ios.kt`),
   which is why the library Import/Export is broken there (R1). Implement save
   (`UIDocumentPickerViewController(forExporting:)`) and open (`forOpeningContentTypes:`) once, and
   use it for E4. Android/desktop use the existing seam (SAF / file dialog).

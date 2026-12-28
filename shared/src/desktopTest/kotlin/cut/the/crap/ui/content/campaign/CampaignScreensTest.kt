@@ -490,6 +490,34 @@ class CampaignScreensTest {
     }
 
     @Test
+    fun `creating a campaign next to an existing one grows the tabs without crashing`() = runComposeUiTest {
+        // iOS build 4 crashed here: the pager's key lambda still held the one-campaign list while
+        // the page count already said two (IndexOutOfBounds in the lazy key map).
+        val repository = FakeCampaignRepository(
+            summaries = listOf(FakeCampaignRepository.summary("featured", title = "Featured campaign", role = null)),
+        )
+        repository.nextSummary = FakeCampaignRepository.summary("c1", title = "New campaign", role = "owner")
+
+        setContent {
+            KoinApplication(application = { modules(tabsModules(repository)) }) {
+                Tabs(repository)
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Featured campaign").assertIsDisplayed()
+
+        onNodeWithContentDescription("Create a campaign").performClick()
+        waitForIdle()
+        onNodeWithText("Paste the campaign JSON").performTextInput("""{"title":"New campaign","items":[]}""")
+        onNodeWithTag(CAMPAIGN_CREATE_TERMS_TAG).performClick()
+        onNodeWithText("Create").performClick()
+        waitForIdle()
+
+        onNodeWithText("New campaign").assertIsDisplayed()
+        onNodeWithText("Featured campaign").assertIsDisplayed()
+    }
+
+    @Test
     fun `joining with a code redeems it and refreshes the tabs`() = runComposeUiTest {
         val repository = FakeCampaignRepository()
         repository.nextSummary = FakeCampaignRepository.summary("c1", title = "Joined campaign", role = "member")
