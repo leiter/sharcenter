@@ -253,8 +253,9 @@ Everything up to T12 can be done without B1/B2.
     `user_id` (production: `4kQs7ryN…`, display name "Operator"). Without a guard, that identity
     tapping "Delete identity" would take the app's only bundled campaign away from everyone,
     anonymous callers included. Deleting is refused until the campaign is transferred. Affects
-    only an operator identity. **The client shows this as a generic error** — DEL3's dialog has no
-    wording for it; worth a string if an operator ever uses the app's delete button.
+    only an operator identity. ~~The client shows this as a generic error.~~ **Fixed 2026-12-28:**
+    `IdentityNotice.OWNS_FEATURED_CAMPAIGN` says the identity owns a featured campaign that must be
+    moved to another owner first; the key stays (view-model test).
   - **Invites created elsewhere go too.** A code whose `created_by` no longer exists would keep
     handing out memberships. `completion_count` stays (user-less aggregate, §2.1).
   No `deploy.sh` change was needed: `routes/identity.py`, `utils/identity_store.py`,
@@ -274,14 +275,21 @@ Everything up to T12 can be done without B1/B2.
   *Test:* headless compose test; integration test against the local server (T13).
   **Done** — identity-screen commit. Shown when the identity is registered. The owned-campaign count comes from `GET /api/campaigns/mine` (role `owner`), so DEL1 needs no preview endpoint.
 
-- [ ] **DEL4. Policy:** privacy policy "Deleting your data" → in-app deletion, email as fallback;
+- [x] **DEL4. Policy:** privacy policy "Deleting your data" → in-app deletion, email as fallback;
   App Review notes mention where the button is.
+  **Done 2026-12-28** — `docs/privacy-policy.{md,html}` and `review_information/notes.txt`
+  (Settings › Identity › Delete identity). Goes live on GitHub Pages when pushed; the notes reach
+  App Store Connect with the next `fastlane deliver_metadata`.
 
 ### Cross-cutting
 
-- [ ] **T11. Docs.** `IDENTITY_SPEC.md`: §3.1 iOS row → done, §3.2 record the CryptoKit finding
+- [x] **T11. Docs.** `IDENTITY_SPEC.md`: §3.1 iOS row → done, §3.2 record the CryptoKit finding
   (P6), step table; `CAMPAIGN_SCHEMA_SPEC.md` if the client flow is described there;
   `IOS_RELEASE_PREP.md`.
+  **Done 2026-12-28** — spec §3.1 row, §3.2 "iOS implementation" with the randomised-signature
+  finding, §6.4 iOS file location, §9 "iOS signs"; `IOS_RELEASE_PREP.md` §2, §6, the privacy
+  manifest and the gaps list. `CAMPAIGN_SCHEMA_SPEC.md` names no platform in the client flow — no
+  change.
 
 - [ ] **T12. Full regression.** `./gradlew :shared:desktopTest :shared:iosSimulatorArm64Test
   :app:testDebugUnitTest` all green; `./gradlew :shared:linkReleaseFrameworkIosArm64` links
@@ -328,6 +336,12 @@ Everything up to T12 can be done without B1/B2.
   display name), **Other User Content** (campaigns) — linked to the user, not tracking, purpose
   App Functionality. Update `app_store_connect_answers.md` §2 and the age-rating "user-generated
   content" reasoning (campaign creation now exists on iOS; content is shared only with invitees).
+  **Texts done 2026-12-28** — policy (identity no longer "Android", identity file, Keychain,
+  in-app deletion), `app_store_connect_answers.md` §1 (export compliance flagged), §2 (now "Yes,
+  we collect data" with the three types), §3 (UGC flagged), open items 3/6 closed and 8–10 added.
+  **Still open:** App Privacy by hand in App Store Connect; the export-compliance (item 8) and
+  user-generated-content (item 9) decisions; the "Does the app collect data? No." answer in
+  `docs/support.html` (22 languages) now understates the campaign identity.
 - [ ] **R4. Confirm server IP handling** matches the policy sentence (you).
 - [ ] **R5. Developer name**: Silent Force vs. Marco Leiter (you).
 - [ ] **R6. Build 4** (`fastlane beta`) once Track A + R1/R2 land; original icon included.

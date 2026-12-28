@@ -94,7 +94,7 @@
 </head>
 <body>
     <h1>Privacy Policy for ShareCenter</h1>
-    <p class="updated">Last Updated: December 26, 2026</p>
+    <p class="updated">Last Updated: December 28, 2026</p>
 
     <h2>Overview</h2>
     <p>ShareCenter ("the App") is a personal social-content manager: you share links into it, it builds a curated library, and you compose posts from what you saved. It also lets you take part in action campaigns. The App is developed by <strong>Silent Force</strong> and is available for iOS, iPadOS and Android. This policy explains what the App stores, what it sends, and to whom.</p>
@@ -113,7 +113,8 @@
         <li><strong>Post drafts</strong>: the posts you compose, including their order</li>
         <li><strong>App preferences</strong>: theme, accent color, display formats, default filters and sort orders</li>
         <li><strong>Backups and exports</strong>: files the App writes, either at your request or as an automatic daily backup on your device</li>
-        <li><strong>Campaign identity key (Android)</strong>: if you create a campaign identity, its private key is kept in the device's secure storage and is never sent anywhere</li>
+        <li><strong>Campaign identity key</strong>: if you create a campaign identity, its private key is kept in the device's secure storage (the Keychain on iOS and iPadOS) and is never sent anywhere</li>
+        <li><strong>Identity file</strong>: if you export your campaign identity, the App writes a file protected by a password you choose. The file stays wherever you save it; it is never sent to us</li>
         <li><strong>Optional X session cookies (Android)</strong>: if you choose to sign in to X inside the App, the resulting session cookies are stored on your device by the system WebView</li>
     </ul>
     <p>This data is not accessible to us or to any third party.</p>
@@ -121,7 +122,7 @@
     <h2>Campaigns and the Campaign Server</h2>
     <p>The Campaigns tab loads action campaigns from our server at <code>cutthecrap.link</code>.</p>
     <p><strong>Viewing campaigns</strong> requires nothing from you. The App downloads the campaign content; the request carries no personal data.</p>
-    <p><strong>Campaign identity (optional, Android).</strong> To create, join or manage campaigns, you can create a campaign identity in Settings. It is a cryptographic key pair, not an account: no email address, phone number or password is involved. When you register it, the server stores:</p>
+    <p><strong>Campaign identity (optional).</strong> To create, join or manage campaigns, you need a campaign identity. The App asks before creating one the first time you create or join a campaign, and you can also create it in Settings. It is a cryptographic key pair, not an account: no email address, phone number or password is involved. When you register it, the server stores:</p>
     <ul>
         <li>a random user ID that the server generates,</li>
         <li>the public key of each device you link,</li>
@@ -131,7 +132,7 @@
     <p>Requests made with an identity are signed with its key, so the server can tell which identity made them.</p>
     <p><strong>Campaigns you create or join.</strong> If you create a campaign, the server stores the campaign content you submit and records you as its owner. If you join one with an invite code, the server records your membership. Campaign content is visible to the people you invite.</p>
     <p><strong>Your IP address.</strong> Like any web server, the campaign server receives your IP address with each request. It is used to limit abuse (rate limiting). It is not linked to your identity.</p>
-    <p><strong>Deleting your data.</strong> "Reset identity" in Settings deletes the key from your device. To have your identity, display name and campaigns deleted from the server, write to the address under <em>Contact Us</em>.</p>
+    <p><strong>Deleting your data.</strong> "Delete identity" in Settings (Settings › Identity) deletes your identity from the server: your user ID, display name, every linked device and the campaigns you own. Campaigns you joined stay for their other members. The key is then removed from your device as well. "Reset identity" only removes the key from this device and leaves the server untouched. If you can no longer use the App, write to the address under <em>Contact Us</em> and we will delete your data for you.</p>
 
     <h2>Other Network Requests</h2>
     <p>The App also contacts <strong>third-party servers directly from your device</strong>:</p>

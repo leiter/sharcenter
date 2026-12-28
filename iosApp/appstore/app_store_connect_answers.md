@@ -38,13 +38,29 @@ There is no "What's New" text: App Store Connect does not offer that field for a
 | Does your app use encryption? | **No** (only the OS's HTTPS) |
 | Declared in the binary | `ITSAppUsesNonExemptEncryption = false` in `iosApp/iosApp/Info.plist` |
 
-Revisit when the Ed25519 identity layer ships on iOS — it does not today (`identityModule` is not
-loaded on iOS).
+**Needs revisiting — your decision (open item 8).** Since build 4 the identity layer runs on iOS:
+Ed25519 signatures (authentication) and AES-256-GCM for the password-protected identity file, both
+through Apple's CryptoKit, plus PBKDF2 from CommonCrypto. No own or third-party crypto library is
+linked into the iOS app. That is the profile Apple's exemption for "encryption within Apple's
+operating system" covers, but the declaration is legal and is left to you; the plist still says
+`false` until you decide.
 
 ## 2. App Privacy
 
-**Proposed answer: "No, we do not collect data from this app."** It holds for everything the app
-does on the device, but it depends on one server-side fact — see *Open items* 2.
+**Answer: "Yes, we collect data"** — since build 4 an iOS user can create a campaign identity,
+register it and create or join campaigns, so the developer's server stores data about them. Set by
+hand in App Store Connect (the API key cannot):
+
+| Data type | Collected | Linked to the user | Tracking | Purpose | What it is |
+|---|---|---|---|---|---|
+| **User ID** | Yes | Yes | No | App Functionality | the random user ID and device public keys of a registered identity |
+| **Name** | Yes | Yes | No | App Functionality | the optional display name (and device labels) |
+| **Other User Content** | Yes | Yes | No | App Functionality | campaigns the user creates, and memberships |
+
+Everything else — library, drafts, settings, the identity's private key and the exported identity
+file — stays on the device and is not "collected". This matches `iosApp/iosApp/PrivacyInfo.xcprivacy`
+(the two must agree). The IP address question in *Open items* 2 is still open; if the server keeps
+IPs beyond answering the request, add it here.
 
 What leaves the device, and why it is not "collection" by Apple's definition:
 
@@ -52,14 +68,15 @@ What leaves the device, and why it is not "collection" by Apple's definition:
 |---|---|---|---|
 | Link enrichment when a link is shared in | YouTube / TikTok / Reddit oEmbed, Bluesky and Mastodon public APIs, the link's own host for short links | the shared URL | No — third parties' public endpoints |
 | Thumbnails | the image host the link points to | a plain image request | No |
-| Campaign list and campaign content | `cutthecrap.link` (developer's server) | anonymous `GET`, no identifiers — iOS has no identity layer, so requests are unsigned | **Yes** |
+| Campaign list and campaign content | `cutthecrap.link` (developer's server) | anonymous `GET`, no identifiers | **Yes** |
+| Identity, creating or joining a campaign | `cutthecrap.link` | signed requests: public key, user ID, optional display name, campaign content — see the table above | **Yes** |
 | Posting a campaign post | X (via a web intent) or the app the user picks in the share sheet | only what the user sends, by their own action | No |
 
 - No analytics, crash reporting, advertising or tracking SDK is linked.
 - Library, drafts and settings are stored locally (SQLite, DataStore).
-- On iOS, creating or joining a campaign (which would send user content to `cutthecrap.link`)
-  needs the identity layer, which the iOS build does not load. The Create and Join dialogs are
-  still shown, though — see *Open items* 3.
+- An identity is created only with the user's consent, the first time they create or join a
+  campaign (or from Settings). Settings › Identity › **Delete identity** removes it and the
+  campaigns it owns from the server (Guideline 5.1.1(v), in-app account deletion).
 
 | Related question | Answer |
 |---|---|
@@ -80,7 +97,7 @@ Capability questions (the 2025 questionnaire) — all **No**:
 | Question | Answer | Why |
 |---|---|---|
 | Unrestricted web access | No | No in-app browser. Links open in Safari. The X sign-in WebView is disabled on iOS (`IosLoginFlow.isSupported = false`). |
-| User-generated content | No | Users cannot publish anything to other users from the app. Campaigns are curated by the developer; creating/joining one is not available on iOS. |
+| User-generated content | No — **revisit, open item 9** | Since build 4 a user can create a campaign on iOS, and the people they invite (by code) see it. There is no public feed and nothing reaches users who were not invited. `age_rating.json` still says `false`. |
 | Messaging or chat | No | None. |
 | Social media | No | No feed, profiles or contact between users. The app prepares posts; publishing happens in the target app. (Required by App Store Connect since late 2026; `socialMedia` in `age_rating.json`.) |
 | Advertising | No | None. |
@@ -111,7 +128,7 @@ precisely so other apps can display this. Campaign texts are the developer's own
 | Name | Marco Leiter |
 | Email | sharecare@cutthecrap.link (the address on the support and privacy pages) |
 | Phone | **Open items 4** |
-| Sign-in required | **No** — the app has no accounts |
+| Sign-in required | **No** — no account, password or login; a campaign identity is a key pair made on the device |
 | Notes | `iosApp/fastlane/metadata/review_information/notes.txt` |
 
 The notes walk the reviewer through the Share Extension (the one feature a reviewer can miss,
@@ -151,13 +168,16 @@ English-only app would mislead. Once those translations move into `composeResour
    both platforms: the campaign server, what an optional campaign identity stores server-side
    (`doc/IDENTITY_SPEC.md` §2), deletion on request, and marks Android-only features as such.
    Goes live when `main` is pushed (GitHub Pages serves `docs/`).
-2. **Confirm what `cutthecrap.link` keeps.** If the server stores request IP addresses (access
+2. **Confirm what `cutthecrap.link` keeps** (plan R4). If the server stores request IP addresses (access
    logs) beyond what is needed to answer the request, Apple may count that as collected data, and
    the App Privacy answer in §2 changes. The policy now says the IP address "is used to limit
    abuse (rate limiting). It is not linked to your identity" — taken from `IDENTITY_SPEC.md`
    (D5, "no IP logging on signed routes"). Confirm the deployed server matches, and correct the
    sentence if it does not.
-3. **Hide or fix Import/Export and Backup on iOS.** Both screens are reachable but do nothing useful
+3. ~~Hide or fix Import/Export and Backup on iOS.~~ **Done in build 4** (plan R1, E5): restore is
+   hidden on iOS (`BackupManager.canRestore`), Import/Export uses the working file picker, and
+   Create/Join now work because iOS signs requests. Still to check by hand on a device. Original
+   text: **Hide or fix Import/Export and Backup on iOS.** Both screens are reachable but do nothing useful
    there: the file picker returns nothing (`FilePicker.ios.kt`) and restore fails
    (`IosBackupManager`). Buttons that do nothing are a common Guideline 2.1 (completeness) rejection.
    The X sign-in row is already hidden the right way (`loginFlow.isSupported`); these need the same.
@@ -171,11 +191,20 @@ English-only app would mislead. Once those translations move into `composeResour
 5. **Copyright holder.** "2026 Marco Leiter" matches the signing identity (an individual account).
    The privacy policy names the developer "Silent Force" — make them agree, or confirm the
    difference is intended.
-6. **Privacy manifest** (`PrivacyInfo.xcprivacy`) — required for submission. Needs the
+6. ~~Privacy manifest~~ **Done** (plan R2): `iosApp/iosApp/PrivacyInfo.xcprivacy`, plus an empty one
+   for the Share Extension. Original text: **Privacy manifest** (`PrivacyInfo.xcprivacy`) — required for submission. Needs the
    required-reason APIs the app and its dependencies use (UserDefaults, file timestamps — SQLite and
    Okio are likely candidates).
 7. **Screenshots** — deferred. Required: iPhone 6.9" (1320×2868) and, because the app is universal,
    iPad 13" (2064×2752).
+8. **Export compliance** (§1): decide whether `ITSAppUsesNonExemptEncryption` stays `false` now that
+   iOS uses CryptoKit for signatures and the identity file.
+9. **User-generated content** (§3): campaigns are now created on iOS and shared with invitees.
+   Decide whether that is "user-generated content" for the age rating. If yes, set
+   `userGeneratedContent` to `true` in `age_rating.json`, and expect review to ask about
+   Guideline 1.2 (a way to report objectionable content and to block abusive users).
+10. **App Privacy** (§2): enter the three data types by hand in App Store Connect before
+   `fastlane submit_review`.
 
 ---
 

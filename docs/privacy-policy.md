@@ -1,6 +1,6 @@
 # Privacy Policy for ShareCenter
 
-**Last Updated: December 26, 2026**
+**Last Updated: December 28, 2026**
 
 ## Overview
 
@@ -27,7 +27,8 @@ The App stores the following information **locally on your device only**:
 - **Post drafts**: the posts you compose, including their order
 - **App preferences**: theme, accent color, display formats, default filters and sort orders
 - **Backups and exports**: files the App writes, either at your request or as an automatic daily backup on your device
-- **Campaign identity key (Android)**: if you create a campaign identity, its private key is kept in the device's secure storage and is never sent anywhere
+- **Campaign identity key**: if you create a campaign identity, its private key is kept in the device's secure storage (the Keychain on iOS and iPadOS) and is never sent anywhere
+- **Identity file**: if you export your campaign identity, the App writes a file protected by a password you choose. The file stays wherever you save it; it is never sent to us
 - **Optional X session cookies (Android)**: if you choose to sign in to X inside the App, the resulting session cookies are stored on your device by the system WebView
 
 This data is not accessible to us or to any third party.
@@ -39,8 +40,9 @@ The Campaigns tab loads action campaigns from our server at `cutthecrap.link`.
 **Viewing campaigns** requires nothing from you. The App downloads the campaign content;
 the request carries no personal data.
 
-**Campaign identity (optional, Android).** To create, join or manage campaigns, you can
-create a campaign identity in Settings. It is a cryptographic key pair, not an account: no
+**Campaign identity (optional).** To create, join or manage campaigns, you need a campaign
+identity. The App asks before creating one the first time you create or join a campaign,
+and you can also create it in Settings. It is a cryptographic key pair, not an account: no
 email address, phone number or password is involved. When you register it, the server
 stores:
 
@@ -59,9 +61,12 @@ server records your membership. Campaign content is visible to the people you in
 **Your IP address.** Like any web server, the campaign server receives your IP address with
 each request. It is used to limit abuse (rate limiting). It is not linked to your identity.
 
-**Deleting your data.** "Reset identity" in Settings deletes the key from your device. To
-have your identity, display name and campaigns deleted from the server, write to the
-address under *Contact Us*.
+**Deleting your data.** "Delete identity" in Settings (Settings › Identity) deletes your
+identity from the server: your user ID, display name, every linked device and the campaigns
+you own. Campaigns you joined stay for their other members. The key is then removed from
+your device as well. "Reset identity" only removes the key from this device and leaves the
+server untouched. If you can no longer use the App, write to the address under *Contact Us*
+and we will delete your data for you.
 
 ## Other Network Requests
 

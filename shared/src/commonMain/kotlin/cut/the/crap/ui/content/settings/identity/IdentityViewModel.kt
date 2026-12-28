@@ -91,6 +91,8 @@ enum class IdentityNotice {
     FILE_UNSUPPORTED_VERSION,
     FILE_CORRUPT,
     IDENTITY_DELETED,
+    /** `409 featured_campaign`: this identity owns a curated campaign, so the server refuses. */
+    OWNS_FEATURED_CAMPAIGN,
 }
 
 /**
@@ -428,6 +430,8 @@ private fun Result.Error.notice(): IdentityNotice {
         client.status == 409 && client.description == "key_taken" -> IdentityNotice.KEY_TAKEN
         client.status == 409 && client.description == "key_revoked" ->
             IdentityNotice.KEY_ALREADY_REVOKED
+        client.status == 409 && client.description == "featured_campaign" ->
+            IdentityNotice.OWNS_FEATURED_CAMPAIGN
         client.status == 400 && client.description == "invalid_proof" ->
             IdentityNotice.INVALID_PROOF
         client.status == 401 -> IdentityNotice.NOT_AUTHENTICATED

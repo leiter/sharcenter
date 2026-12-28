@@ -75,6 +75,7 @@ import cut.the.crap.shared.resources.identity_file_replace_body
 import cut.the.crap.shared.resources.identity_file_replace_title
 import cut.the.crap.shared.resources.identity_file_section
 import cut.the.crap.shared.resources.identity_notice_deleted
+import cut.the.crap.shared.resources.identity_notice_owns_featured_campaign
 import cut.the.crap.shared.resources.identity_notice_file_corrupt
 import cut.the.crap.shared.resources.identity_notice_file_export_failed
 import cut.the.crap.shared.resources.identity_notice_file_exported
@@ -917,4 +918,5 @@ private fun IdentityNotice.text(): StringResource = when (this) {
     IdentityNotice.FILE_UNSUPPORTED_VERSION -> Res.string.identity_notice_file_unsupported
     IdentityNotice.FILE_CORRUPT -> Res.string.identity_notice_file_corrupt
     IdentityNotice.IDENTITY_DELETED -> Res.string.identity_notice_deleted
+    IdentityNotice.OWNS_FEATURED_CAMPAIGN -> Res.string.identity_notice_owns_featured_campaign
 }

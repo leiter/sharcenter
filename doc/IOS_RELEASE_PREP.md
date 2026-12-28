@@ -42,8 +42,9 @@ Why it is safe to carry into a build, and the conditions that must keep holding:
   `NSAllowsLocalNetworking` — cleartext to loopback, `.local` and private ranges only. It is **not**
   `NSAllowsArbitraryLoads`, which would open cleartext to the whole internet and is a review flag.
   That was already the narrow form; it was left alone.
-- Cleartext means it must never carry anything worth intercepting. Today it carries nothing: iOS
-  sends requests unsigned (no identity layer) and no credentials are in play.
+- Cleartext means it must never carry anything worth intercepting. Today it carries nothing: since
+  build 4 iOS signs requests, but `CtcSignature` is installed for the campaign host
+  (`https://cutthecrap.link`) only, so nothing signed or secret goes to this address.
 - The failure mode is a connection timeout, not a leak.
 
 When a real endpoint arrives it must be `https://`, and the ATS exception should then be **deleted**
@@ -115,8 +116,11 @@ build 3 and was reverted. Build 4 and later carry the original again.
 every upload. Accurate for this build: the only encryption is OS-provided HTTPS/TLS, and the Ed25519
 identity layer does not ship on iOS (no `CryptoProvider`/`IdentityKeyStore`).
 
-**Revisit when identity lands on iOS** — custom signing keys may change the answer, and this is a
-legal declaration, not a build setting.
+**Revisit now — identity landed on iOS in build 4** (2026-12-27). The app now uses CryptoKit for
+Ed25519 signatures and AES-GCM (the password-protected identity file), and CommonCrypto for
+PBKDF2 — all Apple's own, no crypto library linked. Whether the declaration stays `false` is a legal
+decision for the developer (`app_store_connect_answers.md` §1, open item 8); the plist is unchanged
+until then.
 
 ## Not blocking iteration 1
 
@@ -124,8 +128,9 @@ legal declaration, not a build setting.
   (the answers and their open items), `iosApp/fastlane/metadata/` (texts, uploaded by
   `fastlane deliver_metadata`), `iosApp/fastlane/age_rating.json`, and the `submit_review` lane's
   declarations. Not uploaded yet.
-- **Privacy manifest** (`PrivacyInfo.xcprivacy`) — required for App Store *submission*, not for
-  TestFlight. Needs an audit of which required-reason APIs the app and its dependencies touch.
+- **Privacy manifest** — done (`iosApp/iosApp/PrivacyInfo.xcprivacy`, plus an empty one for the
+  Share Extension): collected User ID, Name, Other User Content; required-reason APIs file
+  timestamps `C617.1` and UserDefaults `CA92.1`, found with `nm`/`strings` on `Shared.framework`.
 - **Screenshots** — App Store listing only. 6.9" iPhone and 13" iPad are the two mandatory sizes.
 - **Fastlane** — `fastlane` is already installed on this machine. Worth adding once the first
   manual upload has proven the signing setup.
@@ -136,12 +141,12 @@ legal declaration, not a build setting.
 
 Not release blockers by themselves, but they decide what the first build can honestly claim:
 
-- **Identity is absent.** `identityModule` is not loaded on iOS (`CryptoProvider` and
-  `IdentityKeyStore` have no iOS implementation), so requests go out unsigned. Campaign features
-  that need an identity will not work, and `doc/TODO.md` already records a fresh-install 401 on the
-  campaign list.
-- **File picker** yields nothing; **backup/restore** and **WebView X-login** are capability-flagged
-  off (`iosApp/README.md`).
+- ~~Identity is absent.~~ **Closed in build 4** (`3599c7d`): Keychain + CryptoKit, identity
+  created with consent on first Create/Join, export/import of the identity file, in-app deletion.
+  See `doc/IDENTITY_IOS_PLAN.md`. Not yet checked by hand on a device.
+- **Restore** and **WebView X-login** are capability-flagged off (`BackupManager.canRestore`,
+  `IosLoginFlow.isSupported`). The file picker works since build 4 (`asCopy`), so library
+  Import/Export and identity-file import use it.
 
 ## Release build memory — fixed, and it is not the setting you would expect
 

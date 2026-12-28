@@ -125,7 +125,7 @@ interface IdentityKeyStore {
 |---|---|---|
 | Android | AES-GCM under a non-exportable Android Keystore key, ciphertext in `filesDir`. `androidx.security:security-crypto` avoided — it is deprecated, and this is the same construction with fewer parts. | done |
 | Desktop | A `chmod 600` file in the app data directory. Filesystem permissions only; weaker than Android, and stated as such in the class doc. | done |
-| iOS | Keychain, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. | outstanding |
+| iOS | Keychain generic password (`IosIdentityKeyStore`), service `cut.the.crap.sharecenter.identity`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronisable — never in iCloud Keychain or a device backup. Keychain items survive an uninstall, so the first launch of a fresh install wipes the item (`wipeIfFreshInstall`, marker in `NSUserDefaults`): a reinstall starts without an identity, as on Android. | done (2026-12-27, `3599c7d`) |
 
 The *public* key and `display_name` are ordinary settings and may live in the existing
 `SettingsRepository` DataStore.
@@ -183,6 +183,23 @@ so swapping the implementation later changes no bytes on the wire, no stored see
 code. The library is an implementation detail behind `CryptoProvider`, exactly as
 `IdentityKeyStore` hides key
 storage.
+
+#### iOS implementation — done 2026-12-27 (`3599c7d`)
+
+Kotlin/Native cannot call CryptoKit (a Swift-only API), so the app injects it: Swift
+`CryptoKitNative` implements the Kotlin interface `NativeCrypto` (`edPublicKey`, `edSign`,
+`edVerify`, `gcmSeal`, `gcmOpen`), and `setupKoin(nativeCrypto:)` hands it to `IosCryptoProvider` /
+`IosSymmetricCrypto`. All size checks live on the Kotlin side; random bytes come from
+`SecRandomCopyBytes`, SHA-256 and PBKDF2 from CommonCrypto.
+
+**Finding: CryptoKit Ed25519 signatures are randomised.** Signing the same message twice gives two
+different signatures, unlike RFC 8032's deterministic scheme that Bouncy Castle implements (Apple
+adds randomness to the nonce). Both are valid Ed25519 signatures and verify everywhere: the server
+(PyNaCl) and Bouncy Castle accept them, and `JvmCryptoProviderTest` asserts a fixed CryptoKit
+signature verifies on the JVM. Consequences: the RFC 8032 *signature* vectors cannot be asserted
+byte for byte on iOS (only the public keys and verification), and nothing may rely on a signature
+being reproducible — nothing does, since replay protection uses the nonce header (§4), not the
+signature.
 
 Rejected for now: libsodium bindings — dragging JNA and per-ABI native libraries into the Android
 build to obtain a primitive Bouncy Castle already provides in pure Java is a bad trade, and it would
@@ -444,7 +461,10 @@ backup or the library Import/Export.
 - **Implementations:** Bouncy Castle lightweight on Android/desktop (`JvmSymmetricCrypto` — not
   `javax.crypto`, whose `char[]`→bytes conversion is provider-specific); CommonCrypto PBKDF2 +
   CryptoKit `AES.GCM` on iOS. One fixed vector, computed with CommonCrypto/CryptoKit, is asserted
-  in `IdentityFileTest` and must be asserted in the iOS suite too.
+  in `IdentityFileTest`; the iOS side asserts the PBKDF2 vectors in `IosCryptoTest` and reads the
+  JVM-written file in the Xcode test `IdentityCryptoTests.swift`.
+- **iOS location:** saved into the app's Documents folder, which Files shows as *On My iPhone ›
+  ShareCenter* (`UIFileSharingEnabled`); import goes through the system document picker.
 
 ### 6.3 Reset identity
 
@@ -516,12 +536,11 @@ Each step is independently shippable; nothing user-visible changes before step 4
 
 Step 1 lands entirely inside `:shared` and is testable without touching the server.
 
-**iOS is deliberately unsigned for now.** `identityModule` is loaded on Android and desktop only;
-iOS has no `CryptoProvider`/`IdentityKeyStore` implementation yet (§3.1), so loading it there would
-turn a missing binding into a startup crash. `CtcSignature` resolves its signer optionally and
-sends requests unsigned when none is bound, which is what keeps the iOS build running. Step 2's
-verification is therefore met on two of the three clients; the third needs the Keychain and
-CryptoKit implementations, which are Mac-only work.
+**iOS signs since 2026-12-27** (`3599c7d`, TestFlight build 4). Until then `identityModule` was
+loaded on Android and desktop only and iOS sent unsigned requests. Now `setupKoin` loads
+`iosIdentityModule` (Keychain + CryptoKit, §3.1, §3.2) and `identityModule` on iOS too, so every
+step's verification holds on all three clients. `CtcSignature` still resolves its signer
+optionally, so a platform without a binding degrades to unsigned requests instead of crashing.
 
 ---
 

@@ -525,4 +525,22 @@ class IdentityViewModelTest {
         assertEquals(IdentityNotice.NETWORK_ERROR, model.state.value.notice)
         assertNull(model.state.value.deletion, "the dialog closes so the notice is visible")
     }
+
+    @Test
+    fun `an identity that owns a featured campaign is not deleted and says why`() = runTest(testDispatcher) {
+        val before = manager.getOrCreate()
+        val repository = FakeIdentityRepository.registered(FakeIdentityRepository.key("k"))
+        val model = viewModel(repository)
+        advanceUntilIdle()
+        model.prepareDeletion()
+        advanceUntilIdle()
+
+        repository.failure = Result.Error(AppError.Client(409, "featured_campaign"), retryable = false)
+        model.deleteIdentity()
+        advanceUntilIdle()
+
+        assertEquals(before, manager.current())
+        assertEquals(IdentityNotice.OWNS_FEATURED_CAMPAIGN, model.state.value.notice)
+        assertNull(model.state.value.deletion)
+    }
 }

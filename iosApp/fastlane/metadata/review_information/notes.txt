@@ -1,10 +1,12 @@
-No account or sign-in is needed. Every feature is available straight after install.
+No account, password or sign-in is needed. Every feature is available straight after install.
 
 How to try the main flow:
 1. Open Safari (or YouTube), open any page, tap Share and choose ShareCenter. The Share Extension saves the link and closes.
 2. Open ShareCenter. The link appears in the Links tab, with a title and thumbnail where the site provides one.
 3. In the Posts tab, tap + to write a draft, then publish it through the system share sheet.
 
-Campaigns tab: it shows an advocacy campaign curated by the developer, loaded from the developer's own server (cutthecrap.link). It offers ready-made posts in many languages. The app never posts anything itself: the user picks a post and sends it through X or the share sheet. Users cannot publish content to other users from the app.
+Campaigns tab: it shows an advocacy campaign curated by the developer, loaded from the developer's own server (cutthecrap.link). It offers ready-made posts in many languages. The app never posts anything itself: the user picks a post and sends it through X or the share sheet. A user can also create their own campaign and invite people with a code; only invited people see it. Creating or joining a campaign first asks the user to create a campaign identity: a key pair made on the device, with an optional display name and no email, phone number or password.
 
-Link details are fetched from public, unauthenticated endpoints (YouTube oEmbed, Bluesky and Mastodon public APIs, TikTok and Reddit oEmbed). No credentials are used, and the app collects no personal data.
+Deleting data (Guideline 5.1.1(v)): Settings › Identity › Delete identity removes the identity, its linked devices and the campaigns it owns from the server. It is shown once an identity exists.
+
+Link details are fetched from public, unauthenticated endpoints (YouTube oEmbed, Bluesky and Mastodon public APIs, TikTok and Reddit oEmbed). No credentials are used. The only personal data the app sends is the optional campaign identity described above, to the developer's own server.

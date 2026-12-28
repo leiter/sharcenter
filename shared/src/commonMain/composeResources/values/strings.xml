@@ -754,6 +754,7 @@ The server stores a random user ID, this device's public key and, if you enter o
     <string name="identity_delete_body_unknown">This deletes your identity on the server, on every device, and any campaigns you own. Campaigns you joined stay for their other members.</string>
     <string name="identity_delete_type">Type DELETE to confirm</string>
     <string name="identity_notice_deleted">Identity deleted</string>
+    <string name="identity_notice_owns_featured_campaign">Not deleted: this identity owns a featured campaign that every user of the app sees. Move that campaign to another owner first.</string>
 
     <!-- Action reminders (doc/ACTION_REMINDER_SPEC.md) -->
     <string name="reminder_notification_title">Your campaign post is ready (%1$s)</string>
