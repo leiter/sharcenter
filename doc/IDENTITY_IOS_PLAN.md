@@ -340,8 +340,9 @@ Everything up to T12 can be done without B1/B2.
   in-app deletion), `app_store_connect_answers.md` §1 (export compliance flagged), §2 (now "Yes,
   we collect data" with the three types), §3 (UGC flagged), open items 3/6 closed and 8–10 added.
   **Still open:** App Privacy by hand in App Store Connect; the export-compliance (item 8) and
-  user-generated-content (item 9) decisions; the "Does the app collect data? No." answer in
-  `docs/support.html` (22 languages) now understates the campaign identity.
+  user-generated-content (item 9) decisions. `docs/support.html`: the "Does the app collect
+  data?" answer, which said "No", now describes the campaign identity and in-app deletion in all
+  22 languages (2026-12-28).
 - [ ] **R4. Confirm server IP handling** matches the policy sentence (you).
 - [ ] **R5. Developer name**: Silent Force vs. Marco Leiter (you).
 - [ ] **R6. Build 4** (`fastlane beta`) once Track A + R1/R2 land; original icon included.
