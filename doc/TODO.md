@@ -54,11 +54,21 @@ Needs a Mac/Xcode; the Kotlin side is compile-verified but the Swift/Xcode side 
 
 ### Incomplete Implementations
 
-- [ ] **ImportExportScreen actions (Posts data)** - `ImportExportScreen.kt:89,105`
-  - Export button: `onClick = { /* TODO: Implement export */ }` (disabled)
-  - Import button: `onClick = { /* TODO: Implement import */ }` (disabled)
-  - Note: Links import/export IS already working via the FAB in LinksScreen
-  - Needs: Wire up to the existing import/export logic in `LinksImportExport.kt` or create a parallel implementation for posts
+- [ ] **Import & Export — not implemented, entry HIDDEN on all platforms (2026-12-28)**
+  Search the code for `IMPORT-EXPORT-HIDDEN`.
+  - State: `ImportExportScreen.kt` is a "coming soon" placeholder with both buttons disabled, on
+    Android, desktop and iOS alike. Found while hand-testing iOS build 4; an App Store reviewer
+    would reject a placeholder screen (Guideline 2.1, completeness).
+  - Done for now: the Settings entry is hidden (`IMPORT_EXPORT_READY = false` in
+    `SettingsScreen.kt`). Route `"import_export"` and the screen are kept.
+  - The links import/export via the Links FAB is **not** available either: those two menu items
+    are commented out in `LinksScreen.kt` (~line 370). Backup Database works on all platforms;
+    Restore is hidden on iOS (`BackupManager.canRestore`).
+  - To ship it: implement export/import (posts and/or links — `LinksImportExport.kt` has the links
+    logic), using `rememberFilePicker` for import and the `FileAccess` seam for export (iOS saves to
+    Documents, visible in Files › On My iPhone › ShareCenter), then set `IMPORT_EXPORT_READY = true`
+    and test on an iPhone: on iOS a picker must not be opened in the same tap that closes a dialog
+    (see `UIKitHelpers.kt`).
 
 - [ ] **Link URL edit action** - `MyEditDialog.kt:109`
   - `onValueChange = { /* TODO: Add link edit action */ }`

@@ -144,6 +144,8 @@ Not release blockers by themselves, but they decide what the first build can hon
 - ~~Identity is absent.~~ **Closed in build 4** (`3599c7d`): Keychain + CryptoKit, identity
   created with consent on first Create/Join, export/import of the identity file, in-app deletion.
   See `doc/IDENTITY_IOS_PLAN.md`. Not yet checked by hand on a device.
+- **Import & Export** is not implemented on any platform (a "coming soon" placeholder); its
+  Settings entry is hidden since build 6 (`IMPORT_EXPORT_READY`, `doc/TODO.md`).
 - **Restore** and **WebView X-login** are capability-flagged off (`BackupManager.canRestore`,
   `IosLoginFlow.isSupported`). The file picker works since build 4 (`asCopy`), so library
   Import/Export and identity-file import use it.

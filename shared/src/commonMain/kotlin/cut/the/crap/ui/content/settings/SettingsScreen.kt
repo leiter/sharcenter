@@ -453,15 +453,21 @@ fun SettingsScreen(
                 SettingsSectionHeader(title = stringResource(Res.string.settings_data_management))
             }
 
-            item {
-                SettingsItem(
-                    icon = Icons.Default.ImportExport,
-                    title = stringResource(Res.string.settings_import_export),
-                    subtitle = stringResource(Res.string.settings_import_export_desc),
-                    onClick = {
-                        navController.navigate("import_export")
-                    }
-                )
+            // IMPORT-EXPORT-HIDDEN: the screen behind this entry is a "coming soon" placeholder with
+            // disabled buttons on every platform — an App Review rejection risk (Guideline 2.1) and
+            // no use to anyone. Hidden until it works; the route and screen stay. Turn back on in
+            // [IMPORT_EXPORT_READY] once implemented — see doc/TODO.md "Import & Export".
+            if (IMPORT_EXPORT_READY) {
+                item {
+                    SettingsItem(
+                        icon = Icons.Default.ImportExport,
+                        title = stringResource(Res.string.settings_import_export),
+                        subtitle = stringResource(Res.string.settings_import_export_desc),
+                        onClick = {
+                            navController.navigate("import_export")
+                        }
+                    )
+                }
             }
 
             item {
@@ -1117,3 +1123,9 @@ private fun BackupRetentionDialog(
         }
     )
 }
+
+/**
+ * IMPORT-EXPORT-HIDDEN: whether Settings shows the Import & Export entry. False while
+ * `ImportExportScreen` is a placeholder (doc/TODO.md "Import & Export").
+ */
+private const val IMPORT_EXPORT_READY = false
