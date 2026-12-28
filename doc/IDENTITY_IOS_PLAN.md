@@ -1,8 +1,12 @@
 # Identity on iOS, first-use identity, export/import and deletion — implementation plan
 
 Status: **planned 2026-12-26**; batches 1 and 2 done (2026-12-27, up to `3599c7d`), **batch 3 done
-and deployed** (2026-12-27, `d8632af` here + `7469612` in the server repo). Next: the iOS half of
-T13 on the Mac, then batch 4. Work top to bottom; each task lists the files it
+and deployed** (2026-12-27, `d8632af` here + `7469612` in the server repo), **batch 4 docs done**
+(2026-12-28, `5bb8fb1`, `263c174`). TestFlight: build 4 hand-tested on an iPhone 2026-12-28 — two
+bugs found and fixed in **build 5** (`c54e348`, uploaded); Import & Export hidden for build 6
+(`d7227ea`). **Next:** finish the hand tests on build 5 (identity-file import, Join, reset/restore,
+device linking, delete — T10, E5, T13), the developer's decisions (export compliance, user-generated
+content, R4, R5), App Privacy by hand, then R7 screenshots and R8. Work top to bottom; each task lists the files it
 touches, what "done" means, and the command that proves it. Tick the box and add the commit hash
 when a task lands.
 
@@ -301,7 +305,8 @@ Everything up to T12 can be done without B1/B2.
   manifest and the gaps list. `CAMPAIGN_SCHEMA_SPEC.md` names no platform in the client flow — no
   change.
 
-- [ ] **T12. Full regression.** `./gradlew :shared:desktopTest :shared:iosSimulatorArm64Test
+- [x] **T12. Full regression.** **Done 2026-12-28** — desktop 509 (6 skipped), iOS simulator 20,
+  Android 70; `linkReleaseFrameworkIosArm64` linked as part of the build 5 upload. `./gradlew :shared:desktopTest :shared:iosSimulatorArm64Test
   :app:testDebugUnitTest` all green; `./gradlew :shared:linkReleaseFrameworkIosArm64` links
   (~15 min, 8 GB Mac — nothing else heavy running).
 
@@ -329,7 +334,9 @@ Everything up to T12 can be done without B1/B2.
 
 ## 4. Track B — App Store release items (independent of Track A)
 
-- [ ] **R1. Import/Export and Backup on iOS** (`FilePicker.ios.kt` returns nothing,
+- [ ] **R1. Import/Export and Backup on iOS** *Hand test, build 4 (2026-12-28):* reinstall wipe ✓,
+  Restore hidden ✓, Backup ✓. Import & Export turned out to be a placeholder on every platform —
+  entry hidden (`d7227ea`, `doc/TODO.md`). Tick once build 6 shows the entry gone. (`FilePicker.ios.kt` returns nothing,
   `IosBackupManager` restore fails). With E5 done, wire the library Import/Export to the new
   file picker; whatever still does not work is hidden (pattern: `loginFlow.isSupported`).
   *Restore is hidden on iOS* (`BackupManager.canRestore`); library Import/Export uses the same working picker/save path. Not yet checked by hand.
@@ -355,7 +362,11 @@ Everything up to T12 can be done without B1/B2.
   22 languages (2026-12-28).
 - [ ] **R4. Confirm server IP handling** matches the policy sentence (you).
 - [ ] **R5. Developer name**: Silent Force vs. Marco Leiter (you).
-- [ ] **R6. Build 4** (`fastlane beta`) once Track A + R1/R2 land; original icon included.
+- [x] **R6. Build 4** (`fastlane beta`) once Track A + R1/R2 land; original icon included.
+  **Done** — build 4 (`8633855`, tag `ios/1.0+4`, 2026-12-27). Hand testing found a crash after
+  Create/Join and a dead "Choose file"; **build 5** (`85a3a55`, tag `ios/1.0+5`, 2026-12-28) carries
+  both fixes. Build 6 will carry the hidden Import & Export entry (`d7227ea`) and whatever the build 5
+  tests turn up.
 - [ ] **R7. Screenshots** — iPhone 6.9" (1320×2868), iPad 13" (2064×2752).
 - [ ] **R8. Submit** — `fastlane submit_review` after App Privacy is set by hand.
 
