@@ -45,10 +45,12 @@ jobs:
   # iOS side: the native unit tests (commonTest + iosTest on the simulator) and — just as important —
   # that the Shared framework actually LINKS. Several deps in this project compile but only fail at
   # Kotlin/Native link time (see doc/IOS_IMPLEMENTATION_PLAN.md §3), which the JVM build never catches.
-  # Requires a macOS runner (Xcode + iOS simulator toolchain); macos-latest is Apple silicon, so
-  # iosSimulatorArm64 matches the runner architecture.
+  # Requires a macOS runner (Xcode + iOS simulator toolchain); macos-15 is Apple silicon, so
+  # iosSimulatorArm64 matches the runner architecture. Pinned rather than macos-latest: on
+  # 2026-12-28 two runs never got a macos-latest runner ("job was not acquired by Runner of type
+  # hosted", cancelled after 15 min). A fixed image also keeps Xcode from changing under us.
   ios-tests:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
