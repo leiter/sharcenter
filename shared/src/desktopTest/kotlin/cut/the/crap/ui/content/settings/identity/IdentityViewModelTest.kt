@@ -290,6 +290,50 @@ class IdentityViewModelTest {
     }
 
     @Test
+    fun `with no identity at all, the phrase brings it back without creating one first`() =
+        runTest(testDispatcher) {
+            val other = IdentityManager(FakeIdentityKeyStore(), crypto)
+            val otherIdentity = other.getOrCreate()
+            val phrase = other.recoveryPhrase()!!.joinToString(" ")
+
+            // After a Reset: no key on this device.
+            val repository = FakeIdentityRepository.registered(FakeIdentityRepository.key("k1"))
+            val model = viewModel(repository)
+            advanceUntilIdle()
+            assertTrue(!model.state.value.hasIdentity)
+
+            model.restore(phrase)
+            advanceUntilIdle()
+
+            assertEquals(IdentityNotice.PHRASE_RESTORED, model.state.value.notice)
+            assertEquals(otherIdentity.keyId, model.state.value.keyId)
+            assertTrue("register" !in repository.calls, "restoring must not register a new identity")
+        }
+
+    @Test
+    fun `coming back to the screen asks the server again, so a deletion elsewhere shows`() =
+        runTest(testDispatcher) {
+            manager.getOrCreate()
+            val repository = FakeIdentityRepository.registered(FakeIdentityRepository.key("k1"))
+            val model = viewModel(repository)
+            advanceUntilIdle()
+            assertIs<ServerState.Registered>(model.state.value.server)
+
+            // The first resume is the screen opening: init has just asked.
+            val callsAfterOpen = repository.calls.size
+            model.onScreenResumed()
+            advanceUntilIdle()
+            assertEquals(callsAfterOpen, repository.calls.size)
+
+            // Deleted on another device while this one was in the background.
+            repository.profile = null
+            model.onScreenResumed()
+            advanceUntilIdle()
+
+            assertEquals(ServerState.Unregistered, model.state.value.server)
+        }
+
+    @Test
     fun `a bad phrase says what is wrong and changes nothing`() = runTest(testDispatcher) {
         val original = manager.getOrCreate()
         val model = viewModel(FakeIdentityRepository.registered(FakeIdentityRepository.key("k1")))

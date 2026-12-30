@@ -71,6 +71,37 @@ class IdentityScreenTest {
     }
 
     @Test
+    fun `an install with no identity can restore from the phrase, with nothing to confirm`() =
+        runComposeUiTest {
+            val other = IdentityManager(FakeIdentityKeyStore(), crypto)
+            val otherKeyId = runBlocking { other.getOrCreate().keyId }
+            val phrase = runBlocking { other.recoveryPhrase()!!.joinToString(" ") }
+
+            val manager = IdentityManager(FakeIdentityKeyStore(), crypto)
+            val model = testIdentityViewModel(manager, FakeIdentityRepository())
+            setContent {
+                KoinApplication(application = { modules(notifierModule) }) {
+                    IdentityScreen(
+                        navController = rememberNavController(),
+                        viewModel = model,
+                    )
+                }
+            }
+            waitForIdle()
+
+            scrollTo("Enter a recovery phrase")
+            onNodeWithText("24 words separated by spaces").performTextInput(phrase)
+            // The button sits below the field: bring it into the window, or the tap lands elsewhere.
+            scrollTo("Restore")
+            onNodeWithText("Restore").performClick()
+            waitForIdle()
+
+            // Nothing to replace, so no "Replace this identity?" warning in between.
+            onNodeWithText("Replace this identity?").assertDoesNotExist()
+            waitUntil(timeoutMillis = 5_000) { model.state.value.keyId == otherKeyId }
+        }
+
+    @Test
     fun `a registered install shows its user, devices and recovery phrase section`() =
         runComposeUiTest {
             val manager = IdentityManager(FakeIdentityKeyStore(), crypto)

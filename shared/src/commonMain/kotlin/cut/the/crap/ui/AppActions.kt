@@ -11,6 +11,8 @@ import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.Sharer
 import cut.the.crap.platform.UrlOpener
 import cut.the.crap.shared.resources.Res
+import cut.the.crap.shared.resources.campaign_post_copied
+import cut.the.crap.shared.resources.link_copied
 import cut.the.crap.shared.resources.backup_toast_failed
 import cut.the.crap.shared.resources.backup_toast_success
 import cut.the.crap.shared.resources.restore_toast_failed
@@ -56,7 +58,13 @@ fun handleAction(
     when (action) {
         is ContentLinkAction.Open -> urlOpener.open(action.item.link)
         is ContentLinkAction.OpenProfile -> urlOpener.open(action.url)
-        is ContentLinkAction.CopyToClipboard -> clipboard.copy(action.item.link)
+        // Confirmed in-app on every platform, like the campaign screens do. Android 13+ also shows
+        // its own clipboard preview, which is why the missing message went unnoticed there; iOS
+        // and desktop showed nothing at all.
+        is ContentLinkAction.CopyToClipboard -> {
+            clipboard.copy(action.item.link)
+            scope.launch { notifier.show(getString(Res.string.link_copied)) }
+        }
 
         is ContentLinkAction.ComposePost -> {
             // Bridge Links → Posts: seed the editor with this link's URL + saved markers,
@@ -68,7 +76,10 @@ fun handleAction(
             }
         }
 
-        is ContentItemAction.CopyToClipboard -> clipboard.copy(action.contentItem.text)
+        is ContentItemAction.CopyToClipboard -> {
+            clipboard.copy(action.contentItem.text)
+            scope.launch { notifier.show(getString(Res.string.campaign_post_copied)) }
+        }
 
         is FileAction.BackupDatabase -> {
             scope.launch {
@@ -110,6 +121,7 @@ fun handleAction(
             val currentText = postsViewModel.screenState.value.focusedContentText.newText
             if (currentText.isNotEmpty()) {
                 clipboard.copy(currentText)
+                scope.launch { notifier.show(getString(Res.string.campaign_post_copied)) }
             }
         }
 

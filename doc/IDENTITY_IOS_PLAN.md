@@ -4,9 +4,12 @@ Status: **planned 2026-12-26**; batches 1 and 2 done (2026-12-27, up to `3599c7d
 and deployed** (2026-12-27, `d8632af` here + `7469612` in the server repo), **batch 4 docs done**
 (2026-12-28, `5bb8fb1`, `263c174`). TestFlight: build 4 hand-tested on an iPhone 2026-12-28 — two
 bugs found and fixed in **build 5** (`c54e348`, uploaded); Import & Export hidden for build 6
-(`d7227ea`). **Next:** finish the hand tests on build 5 (identity-file import, Join, reset/restore,
-device linking, delete — T10, E5, T13), the developer's decisions (export compliance, user-generated
-content, R4, R5), App Privacy by hand, then R7 screenshots and R8. Work top to bottom; each task lists the files it
+(`d7227ea`). **Build 6** (`8b6bcb0`, 2026-12-30) fixed the share-extension hang and added its
+confirmation and edit form (`17475f7`, `fced2ea`), and was hand-tested end to end on the iPhone with
+the desktop app as second device: share, identity file, Join, reset/restore, linking, delete — all
+pass (T10, E5, T13, R1). Four small findings are fixed for build 7 (see T13). **Next:** build 7, the
+developer's decisions (export compliance, user-generated content, R4, R5), App Privacy by hand, then
+R7 screenshots and R8. Work top to bottom; each task lists the files it
 touches, what "done" means, and the command that proves it. Tick the box and add the commit hash
 when a task lands.
 
@@ -171,7 +174,8 @@ Everything up to T12 can be done without B1/B2.
   (`fastlane build_simulator` or Xcode), exercised by hand or via UI automation.
   **Done** — `setupKoin(nativeCrypto:)`, `iosIdentityModule`, `identityModule` on iOS; `IosKoinGraphTest`. The simulator app starts with it. Not yet exercised by hand: create → phrase → reset → restore.
 
-- [ ] **T10. Settings entry + Create/Join on iOS.** *Hand test, build 4 (2026-12-28):* reinstall
+- [x] **T10. Settings entry + Create/Join on iOS.** *Build 6 (2026-12-30):* joined a campaign
+  created on the desktop with its invite code — no crash, both campaigns as tabs. *Hand test, build 4 (2026-12-28):* reinstall
   wipe ✓ ("No identity yet"), consent dialog ✓, identity created and registered ✓, campaign
   created on the server ✓ — **but the app crashed right after Create**: the campaign pager's key
   lambda held the old one-campaign list while the page count was already two
@@ -232,7 +236,8 @@ Everything up to T12 can be done without B1/B2.
   *Test:* headless compose test for both confirmations and the replace warning.
   **Done** — identity-screen commit. Export is saved with `FileAccess.saveToDownloads` (Downloads on Android, app Documents on iOS — E5 must make that folder visible in Files). Import uses `rememberFilePicker("*/*")`. No separate *Export first* button: the replace warning says to save the current identity first, and the export button is on the same card.
 
-- [ ] **E5. File save/open on iOS.** *Hand test, build 4 (2026-12-28):* export ✓; **import: "Choose
+- [x] **E5. File save/open on iOS.** *Build 6 (2026-12-30):* export to Files ✓, import via
+  "Choose file" ✓ (the build 4 failure is gone), same User ID afterwards. *Hand test, build 4 (2026-12-28):* export ✓; **import: "Choose
   file" did nothing** — Compose shows dialogs in a window of its own, and the picker was presented
   from that window as the replace confirmation closed it. Fixed for build 5: `topViewController()`
   uses the highest *visible* window, and the identity import waits two frames after the dialog
@@ -310,7 +315,22 @@ Everything up to T12 can be done without B1/B2.
   :app:testDebugUnitTest` all green; `./gradlew :shared:linkReleaseFrameworkIosArm64` links
   (~15 min, 8 GB Mac — nothing else heavy running).
 
-- [ ] **T13. End-to-end against a server (needs B1, B2).** *Desktop half done 2026-12-27; the iOS
+- [x] **T13. End-to-end against a server (needs B1, B2).** *iOS half done on build 6 (2026-12-30),
+  iPhone + desktop app against production:* Join ✓; reset → restore by phrase → same User ID ✓;
+  desktop linked to the iPhone's identity by pairing code, same User ID on both ✓; delete on the
+  iPhone → "No identity yet" there, the desktop's key reads "Not registered" ✓. (Export/import was
+  done on the iPhone alone, E5; the desktop's own identity was removed with Delete rather than Reset
+  so it left no orphan behind.) **Findings, fixed for build 7:**
+  1. Without an identity the screen offered no phrase restore — after a Reset the only way back was
+     to create a throw-away identity first (which stays on the server). The phrase card now shows
+     with no identity too, without the replace warning; the Reset text says how to come back.
+  2. The identity screen asked the server only when opened, so a deletion or link done on the other
+     device showed only after leaving and re-opening it. It now re-asks on resume
+     (`onScreenResumed`, `LifecycleResumeEffect`).
+  3. "Not registered" claimed the server had never seen the key; after a deletion it had. Reworded.
+  4. Copying on the Posts and Links screens gave no confirmation on iOS and desktop (Android 13+
+     shows a system preview, which hid it). Now "Link/Post copied to clipboard" everywhere.
+  Still open: the clipboard between iPhone and Mac reportedly misbehaved — details pending. *Desktop half done 2026-12-27; the iOS
   bullets need a Mac or a TestFlight build — and note that `MainViewController.kt:56` hardcodes
   `CAMPAIGN_BASE_URL = "https://cutthecrap.link"` as a `const val` with no runtime override, so
   pointing an iOS build at a local server means editing Kotlin and rebuilding (plus an ATS
@@ -334,7 +354,7 @@ Everything up to T12 can be done without B1/B2.
 
 ## 4. Track B — App Store release items (independent of Track A)
 
-- [ ] **R1. Import/Export and Backup on iOS** *Hand test, build 4 (2026-12-28):* reinstall wipe ✓,
+- [x] **R1. Import/Export and Backup on iOS** *Build 6 (2026-12-30): the entry is gone ✓.* *Hand test, build 4 (2026-12-28):* reinstall wipe ✓,
   Restore hidden ✓, Backup ✓. Import & Export turned out to be a placeholder on every platform —
   entry hidden (`d7227ea`, `doc/TODO.md`). Tick once build 6 shows the entry gone. (`FilePicker.ios.kt` returns nothing,
   `IosBackupManager` restore fails). With E5 done, wire the library Import/Export to the new

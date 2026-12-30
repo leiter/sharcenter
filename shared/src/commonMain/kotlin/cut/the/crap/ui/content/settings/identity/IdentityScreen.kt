@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +119,12 @@ fun IdentityScreen(
         notifier.show(copiedMessage)
     }
 
+    // Re-check with the server whenever the screen comes back into view (see onScreenResumed).
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenResumed()
+        onPauseOrDispose { }
+    }
+
     // Notices are one-shot: show, then clear, so re-entering the screen does not replay the last
     // outcome as if it just happened.
     state.notice?.let { notice ->
@@ -164,6 +171,9 @@ fun IdentityScreen(
                     !state.hasIdentity -> {
                         item { CreateIdentityCard(state, viewModel) }
                         item { IdentityFileCard(state, viewModel) }
+                        // The way back after a Reset (or on a new phone): the 24 words. Without it
+                        // here, restoring meant creating a throw-away identity first.
+                        item { RestorePhraseCard(viewModel, state.busy, replacing = false) }
                     }
 
                     else -> {
@@ -177,7 +187,7 @@ fun IdentityScreen(
                         }
                         item { RecoveryPhraseCard(state, viewModel, copy) }
                         item { IdentityFileCard(state, viewModel) }
-                        item { RestorePhraseCard(viewModel, state.busy) }
+                        item { RestorePhraseCard(viewModel, state.busy, replacing = true) }
                         item { ResetCard(viewModel) }
                         if (state.server is ServerState.Registered) {
                             item { DeleteIdentityCard(state, viewModel) }
@@ -525,9 +535,15 @@ private fun RecoveryPhraseCard(
 }
 
 @Composable
-private fun RestorePhraseCard(viewModel: IdentityViewModel, busy: Boolean) {
+private fun RestorePhraseCard(viewModel: IdentityViewModel, busy: Boolean, replacing: Boolean) {
     var phrase by remember { mutableStateOf("") }
     var confirming by remember { mutableStateOf(false) }
+    // Only an identity that is about to be replaced needs the warning; with none there is nothing
+    // to lose.
+    val restore = {
+        viewModel.restore(phrase)
+        phrase = ""
+    }
 
     SectionCard {
         Text(
@@ -541,7 +557,10 @@ private fun RestorePhraseCard(viewModel: IdentityViewModel, busy: Boolean) {
             minLines = 3,
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = { confirming = true }, enabled = !busy && phrase.isNotBlank()) {
+        Button(
+            onClick = { if (replacing) confirming = true else restore() },
+            enabled = !busy && phrase.isNotBlank(),
+        ) {
             Text(stringResource(Res.string.identity_phrase_restore))
         }
     }
@@ -555,8 +574,7 @@ private fun RestorePhraseCard(viewModel: IdentityViewModel, busy: Boolean) {
             onDismiss = { confirming = false },
             onConfirm = {
                 confirming = false
-                viewModel.restore(phrase)
-                phrase = ""
+                restore()
             },
         )
     }

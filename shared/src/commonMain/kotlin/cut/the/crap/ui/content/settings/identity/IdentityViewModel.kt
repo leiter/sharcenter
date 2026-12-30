@@ -146,6 +146,19 @@ class IdentityViewModel(
         refresh()
     }
 
+    private var resumedBefore = false
+
+    /**
+     * The screen came (back) into view: the app returned to the foreground, or its window regained
+     * focus. Re-asks the server, because what it knows can change elsewhere — this identity deleted
+     * or this device revoked on another device, a link completed there. Without this the screen
+     * showed the old state until it was left and opened again. The first call is skipped: [init]
+     * has just asked.
+     */
+    fun onScreenResumed() {
+        if (resumedBefore) refresh() else resumedBefore = true
+    }
+
     /** Re-reads the local key and asks the server what it knows about it. */
     fun refresh() = launch {
         val keyId = identityManager.current()?.keyId

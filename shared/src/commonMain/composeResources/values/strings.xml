@@ -342,6 +342,7 @@ The server stores a random user ID, this device's public key and, if you enter o
     <string name="campaign_view_details_cd">View campaign details</string>
     <string name="campaign_copy_post">Copy post to clipboard</string>
     <string name="campaign_post_copied">Post copied to clipboard</string>
+    <string name="link_copied">Link copied to clipboard</string>
     <string name="campaign_select_countries">Select countries</string>
     <string name="campaign_show_preview">Show preview</string>
     <string name="campaign_hide_preview">Hide preview</string>
@@ -671,7 +672,7 @@ The server stores a random user ID, this device's public key and, if you enter o
     <string name="identity_revoke_title">Revoke this device?</string>
     <string name="identity_revoke_body">It will no longer be able to act as you. This cannot be undone — the same key can never be added back.</string>
     <string name="identity_unregistered_title">Not registered</string>
-    <string name="identity_unregistered_body">This device has a key, but the server has not seen it. Register it, or link it to an identity you already have.</string>
+    <string name="identity_unregistered_body">The server does not know this device's key: it was never registered, or its identity was deleted. Create a new identity, or link this device to one you already have.</string>
     <string name="identity_revoked_title">This device was revoked</string>
     <string name="identity_revoked_body">Its key was locked out from another device. Enter your recovery phrase to restore your identity, or reset to start over.</string>
     <string name="identity_unreachable">Could not reach the server. Your identity on this device is unchanged.</string>
@@ -703,7 +704,7 @@ The server stores a random user ID, this device's public key and, if you enter o
     <string name="identity_phrase_replace_body">The identity currently on this device will be erased and replaced by the one behind the phrase. If you have not written the current phrase down, it is gone for good.</string>
 
     <string name="identity_reset_section">Reset identity</string>
-    <string name="identity_reset_body">Erases the key on this device and starts over with a new one.</string>
+    <string name="identity_reset_body">Erases the key on this device. You can then create a new identity, or bring this one back with its recovery phrase.</string>
     <string name="identity_reset">Reset</string>
     <string name="identity_reset_title">Reset your identity?</string>
     <string name="identity_reset_body_confirm">Any campaigns you own stay on the server but become permanently unmanageable — nobody, including us, can hand them back. Unless you have written down your recovery phrase, this cannot be undone.</string>
