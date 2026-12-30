@@ -20,6 +20,7 @@ import cut.the.crap.platform.IosIdentityKeyStore
 import cut.the.crap.platform.KeychainItem
 import cut.the.crap.platform.Log
 import cut.the.crap.platform.NativeCrypto
+import cut.the.crap.share.ShareExtensionMirror
 import cut.the.crap.share.shareModule
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -99,6 +100,9 @@ fun setupKoin(nativeCrypto: NativeCrypto) {
         )
     }.koin
     setupImageLoader()
+
+    // Keep the Share Extension's snapshot (setting, theme, campaign picker) in step with the app.
+    ShareExtensionMirror.start()
 
     // Fire-and-forget daily database backup, mirroring Android's MainActivity.onCreate. Errors are
     // swallowed inside performDailyBackupIfNeeded (it returns false), so this never fails startup.

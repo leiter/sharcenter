@@ -140,6 +140,11 @@
     <string name="share_edit_dialog_cancel">Cancel</string>
     <string name="share_edit_dialog_comment_on_x">Reply on X</string>
     <string name="share_edit_dialog_quote_on_x">Quote on X</string>
+    <!-- iOS Share Extension: copies the comment, since an extension cannot hand it to X itself. -->
+    <string name="share_edit_dialog_copy_text">Copy text</string>
+    <!-- iOS Share Extension: shown briefly before it closes. Generic on purpose: the app decides
+         later whether the link becomes a link or a saved handle. -->
+    <string name="share_extension_saved">Saved to ShareCenter</string>
     <string name="campaign_picker_back_to_countries">Back to countries</string>
 
     <!-- Date Range Presets -->

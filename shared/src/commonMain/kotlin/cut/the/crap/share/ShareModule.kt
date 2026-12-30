@@ -34,4 +34,7 @@ val shareModule = module {
     // The platform-agnostic share pipeline. Android's ShareReceiverActivity and a future iOS Share
     // Extension both resolve this rather than each reimplementing resolve/save/enrich.
     factory { SharedUrlProcessor(get(), get(), get()) }
+
+    // Saves what the iOS Share Extension's form collected (see SharedDraft.kt).
+    factory { SharedDraftSaver(get(), get(), get()) }
 }
