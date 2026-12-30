@@ -330,6 +330,11 @@ Everything up to T12 can be done without B1/B2.
   3. "Not registered" claimed the server had never seen the key; after a deletion it had. Reworded.
   4. Copying on the Posts and Links screens gave no confirmation on iOS and desktop (Android 13+
      shows a system preview, which hid it). Now "Link/Post copied to clipboard" everywhere.
+  *Build 7 (`8e2e816`, 2026-12-30) hand-checked:* copy messages on Posts and Links ✓; phrase
+  restore from "No identity yet" without a warning ✓ (the phrase of the identity deleted in round 7
+  brought its key back, which the server rightly reports as "Not registered" — a phrase cannot undo
+  a deletion). Not hand-tested yet: restoring a still-registered identity after Reset gives the same
+  User ID (covered by the tests).
   Still open: the clipboard between iPhone and Mac misbehaved — likely setup/permissions; taken up
   with priority in `doc/TODO.md` (top of "Critical / High Priority"). *Desktop half done 2026-12-27; the iOS
   bullets need a Mac or a TestFlight build — and note that `MainViewController.kt:56` hardcodes
