@@ -330,7 +330,8 @@ Everything up to T12 can be done without B1/B2.
   3. "Not registered" claimed the server had never seen the key; after a deletion it had. Reworded.
   4. Copying on the Posts and Links screens gave no confirmation on iOS and desktop (Android 13+
      shows a system preview, which hid it). Now "Link/Post copied to clipboard" everywhere.
-  Still open: the clipboard between iPhone and Mac reportedly misbehaved — details pending. *Desktop half done 2026-12-27; the iOS
+  Still open: the clipboard between iPhone and Mac misbehaved — likely setup/permissions; taken up
+  with priority in `doc/TODO.md` (top of "Critical / High Priority"). *Desktop half done 2026-12-27; the iOS
   bullets need a Mac or a TestFlight build — and note that `MainViewController.kt:56` hardcodes
   `CAMPAIGN_BASE_URL = "https://cutthecrap.link"` as a `const val` with no runtime override, so
   pointing an iOS build at a local server means editing Kotlin and rebuilding (plus an ATS

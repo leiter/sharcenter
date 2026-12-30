@@ -4,6 +4,22 @@
 
 ## Critical / High Priority
 
+### Clipboard between iPhone and Mac misbehaved — PRIORITY, take up next (2026-12-30)
+Found in the build 6 hand test (`doc/IDENTITY_IOS_PLAN.md`, T13): moving the User ID and the
+pairing code between the iPhone (TestFlight) and the desktop app on the Mac via the shared
+clipboard did not work as expected. **Suspected cause: a setup or permission issue, not the app**
+(the developer's view). Both sides copy to the plain system clipboard — `IosClipboard` uses
+`UIPasteboard.generalPasteboard`, Compose's `LocalClipboardManager` the same; the desktop uses the
+AWT system clipboard — so Universal Clipboard should carry it if the setup allows.
+- [ ] Get the details: which direction (iPhone → Mac, Mac → iPhone), what was copied (in-app copy
+      button or selected text), what arrived (nothing, old content, a paste prompt).
+- [ ] Rule out the setup: same Apple ID on both, Bluetooth and Wi-Fi on, Handoff enabled on both
+      (iPhone: Settings › General › AirPlay & Continuity; Mac: System Settings › General › AirDrop &
+      Handoff), and on the iPhone the app's paste permission (Settings › ShareCenter › Paste from
+      Other Apps: Ask / Allow).
+- [ ] Then test each direction with a non-app source (Notes) to separate setup from app.
+- [ ] If the app is at fault, fix it and note it in T13.
+
 - [x] ~~**Campaign list 401s on a fresh install — release blocker**~~ — FIXED (step 2a).
   Both campaign reads now use `signed_user_optional`, so an install with no identity sees the
   `featured` campaigns and can open them; a **bad** signature is still 401. Spec:
