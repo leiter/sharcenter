@@ -13,6 +13,12 @@ import UniformTypeIdentifiers
 ///
 /// `appGroupId` MUST match `APP_GROUP_ID` in `ShareInbox.kt` and the
 /// `com.apple.security.application-groups` entitlement on both targets.
+///
+/// `@objc(ShareViewController)` is load-bearing: Info.plist's `NSExtensionPrincipalClass` names the
+/// class `ShareViewController`, but Swift registers it under its module-qualified runtime name
+/// (`ShareExtension.ShareViewController`). Without the explicit Objective-C name iOS cannot find the
+/// class, the extension never starts, and the share sheet dims and hangs (TestFlight builds 2–5).
+@objc(ShareViewController)
 class ShareViewController: UIViewController {
 
     private let appGroupId = "group.cut.the.crap.sharecenter"
@@ -33,14 +39,14 @@ class ShareViewController: UIViewController {
         // Prefer a real URL attachment; fall back to plain text (which may itself be a URL — the
         // app's GenericSharedLinkHandler saves any string as a link, matching Android).
         if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(urlType) }) {
-            provider.loadItem(forTypeIdentifier: urlType, options: nil) { [weak self] item, _ in
-                self?.save((item as? URL)?.absoluteString)
-                self?.complete()
+            provider.loadItem(forTypeIdentifier: urlType, options: nil) { item, _ in
+                self.save((item as? URL)?.absoluteString)
+                self.complete()
             }
         } else if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(textType) }) {
-            provider.loadItem(forTypeIdentifier: textType, options: nil) { [weak self] item, _ in
-                self?.save(item as? String)
-                self?.complete()
+            provider.loadItem(forTypeIdentifier: textType, options: nil) { item, _ in
+                self.save(item as? String)
+                self.complete()
             }
         } else {
             complete()
@@ -64,8 +70,11 @@ class ShareViewController: UIViewController {
 
     /// `loadItem` completion handlers run off the main thread; completing the request is UI-thread work.
     private func complete() {
-        DispatchQueue.main.async { [weak self] in
-            self?.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+        // Capture the context strongly: if the controller were gone by now, a `[weak self]` hop would
+        // never complete the request and the sheet would hang.
+        let context = extensionContext
+        DispatchQueue.main.async {
+            context?.completeRequest(returningItems: [], completionHandler: nil)
         }
     }
 }
