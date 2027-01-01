@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # JVM side: the shared module's common + desktop tests and the Android unit tests.
+  # JVM side: the shared module's common + desktop tests, the Android unit tests, and the
+  # desktop app's composition root.
   jvm-tests:
     runs-on: ubuntu-latest
     steps:
@@ -29,8 +30,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb
 
       # commonTest runs here too (via the desktop + androidUnitTest targets).
-      - name: Shared + Android unit tests
-        run: xvfb-run -a ./gradlew :shared:desktopTest :app:testDebugUnitTest --stacktrace
+      #
+      # :desktopApp:compileKotlin is here because nothing else covers it. All of :desktopApp is
+      # outside the test gate — it has no tests of its own, being only a composition root — so
+      # without this task a commonMain change that breaks Main.kt, the Koin desktop bindings or
+      # ShareLinkEntry lands green and is only discovered by someone running the app by hand.
+      - name: Shared + Android unit tests, desktop app compile
+        run: xvfb-run -a ./gradlew :shared:desktopTest :app:testDebugUnitTest :desktopApp:compileKotlin --stacktrace
 
       - name: Upload test reports
         if: failure()

@@ -63,9 +63,25 @@ dependencies {
     implementation(libs.coil.network.ktor2)
 }
 
+/**
+ * Origins `Main.kt` resolves at startup. Listed here so `:desktopApp:run` can be pointed at a
+ * different backend: a `-D` or `-P` on the Gradle command line reaches the *daemon*, not the
+ * forked application JVM, so each one has to be handed on explicitly as a `-D` jvmArg.
+ *
+ * Both spellings work: `./gradlew :desktopApp:run -Dsharecenter.apiBaseUrl=http://localhost:8080`
+ * and the `-P` equivalent. A packaged install uses the environment variables instead
+ * (SHARECENTER_API_BASE_URL, SHARECENTER_CAMPAIGN_BASE_URL), which need no build support.
+ */
+val configurableOrigins = listOf("sharecenter.apiBaseUrl", "sharecenter.campaignBaseUrl")
+
 compose.desktop {
     application {
         mainClass = "cut.the.crap.desktop.MainKt"
+
+        configurableOrigins.forEach { key ->
+            val value = providers.systemProperty(key).orElse(providers.gradleProperty(key)).orNull
+            if (!value.isNullOrBlank()) jvmArgs += "-D$key=$value"
+        }
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ShareCenter"
