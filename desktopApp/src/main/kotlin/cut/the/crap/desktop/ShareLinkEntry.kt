@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,6 +38,7 @@ import cut.the.crap.platform.Notifier
 import cut.the.crap.share.ShareCompleter
 import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.share_desktop_drop_hint
+import cut.the.crap.shared.resources.share_desktop_paste_link
 import cut.the.crap.ui.content.share.ShareEditDialog
 import cut.the.crap.ui.content.share.shareMessage
 import kotlinx.coroutines.launch
@@ -65,6 +68,7 @@ fun ShareLinkEntry(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val clipboard = koinInject<Clipboard>()
     val notifier = koinInject<Notifier>()
     val completer = koinInject<ShareCompleter>()
     val campaignRepository = koinInject<CampaignRepository>()
@@ -102,6 +106,23 @@ fun ShareLinkEntry(
             .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget)
     ) {
         content()
+
+        // Top-left, in the app bar's empty left side: the one corner no screen in the graph
+        // claims. Bottom-right was tried first and covered the Profile tab — this overlay spans
+        // the whole window, so it cannot ask the screen underneath what it has already put where.
+        //
+        // Duplicates Share → "Share a link…" (Ctrl+L) on purpose. That menu item is the same
+        // action and is the idiomatic desktop home for it, but a feature reachable only from a
+        // menu is one most people never find; this is the same thing, visible.
+        FilledTonalIconButton(
+            onClick = { state.openFromClipboard(clipboard) },
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+        ) {
+            Icon(
+                Icons.Default.ContentPaste,
+                contentDescription = stringResource(Res.string.share_desktop_paste_link),
+            )
+        }
 
         if (dragOver) {
             Surface(
