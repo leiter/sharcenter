@@ -29,6 +29,28 @@ data class SharedDraftEntry(
     val countryCode: String? = null,
 )
 
+/**
+ * Whether the link in a [SharedDraftEntry] still has to be resolved.
+ *
+ * Resolving can need interactive sign-in, and nothing below the UI can run that, so a platform
+ * with an X login flow does it before the dialog and says so here. Without this, Android would
+ * resolve once for the login prompt and a second time on save — one needless network round trip
+ * per share, and a second chance to come back [ResolveResult.AuthRequired].
+ */
+sealed interface LinkResolution {
+    /** Not resolved yet: the saver does it, and saves unresolved if auth stands in the way. */
+    data object Pending : LinkResolution
+
+    /**
+     * Already done by the caller. The entry's url is used exactly as it stands — which matters
+     * because the user may have edited it in the dialog *after* it was resolved, and the edit is
+     * what they meant to save.
+     *
+     * @property wasResolved only selects the feedback shown, as in [SharedUrlProcessor.insertLink].
+     */
+    data class Done(val wasResolved: Boolean) : LinkResolution
+}
+
 /** What saving a [SharedDraftEntry] ended up doing — the caller picks the feedback from it. */
 sealed interface SharedDraftOutcome {
     data class LinkSaved(val result: SaveResult) : SharedDraftOutcome
@@ -51,14 +73,27 @@ class SharedDraftSaver(
     private val contentItems: ContentItemRepository,
     private val countryHistory: CampaignCountryHistoryRepository,
 ) {
-    suspend fun save(entry: SharedDraftEntry): SharedDraftOutcome {
+    /**
+     * @param resolution whether the link still needs resolving — see [LinkResolution].
+     * @param onSaved run once the link is stored and before the networked enrichment, so a caller
+     *  can say "saved" immediately instead of after a round trip. Android's share sheet has always
+     *  done this; it is a no-op by default.
+     */
+    suspend fun save(
+        entry: SharedDraftEntry,
+        resolution: LinkResolution = LinkResolution.Pending,
+        onSaved: suspend (SharedDraftOutcome) -> Unit = {},
+    ): SharedDraftOutcome {
         val rawUrl = entry.url.trim()
         if (rawUrl.isEmpty()) return SharedDraftOutcome.Skipped
 
-        // iOS has no interactive X sign-in, so an auth-gated URL is saved unresolved.
-        val (url, wasResolved) = when (val resolution = processor.resolve(rawUrl)) {
-            is ResolveResult.Ready -> resolution.url to resolution.wasResolved
-            is ResolveResult.AuthRequired -> resolution.url to false
+        val (url, wasResolved) = when (resolution) {
+            is LinkResolution.Done -> rawUrl to resolution.wasResolved
+            // iOS has no interactive X sign-in, so an auth-gated URL is saved unresolved.
+            LinkResolution.Pending -> when (val resolved = processor.resolve(rawUrl)) {
+                is ResolveResult.Ready -> resolved.url to resolved.wasResolved
+                is ResolveResult.AuthRequired -> resolved.url to false
+            }
         }
         val comment = entry.comment?.trim()?.ifEmpty { null }
 
@@ -83,6 +118,8 @@ class SharedDraftSaver(
         if (comment != null && campaignId != null && countryCode != null) {
             countryHistory.remember(campaignId, countryCode)
         }
+
+        onSaved(outcome)
 
         // Last, as on Android: enrichment is networked, and the link is already stored.
         if (outcome is SharedDraftOutcome.LinkSaved) {

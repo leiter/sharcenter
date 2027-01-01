@@ -23,6 +23,10 @@ class ShareCompleter(
     /**
      * Saves [draft], then opens the X intent for [then] when there is a comment to post with.
      *
+     * [resolution] and [onSaved] are passed straight to [SharedDraftSaver.save]: a platform that
+     * resolved the link itself says so, and one that wants to report "saved" before the networked
+     * enrichment runs hands in the report.
+     *
      * Saving comes first on purpose: if no browser or X client can be found, the link and the
      * drafted text are already stored rather than lost.
      *
@@ -30,8 +34,13 @@ class ShareCompleter(
      * only matters for a URL whose id changes on resolution, and such a URL never reaches here:
      * the dialog offers the X actions only when the link already carries a tweet id.
      */
-    suspend fun complete(draft: SharedDraftEntry, then: ShareFinish): SharedDraftOutcome {
-        val outcome = saver.save(draft)
+    suspend fun complete(
+        draft: SharedDraftEntry,
+        then: ShareFinish,
+        resolution: LinkResolution = LinkResolution.Pending,
+        onSaved: suspend (SharedDraftOutcome) -> Unit = {},
+    ): SharedDraftOutcome {
+        val outcome = saver.save(draft, resolution, onSaved)
 
         val comment = draft.comment?.trim()
         if (then != ShareFinish.SaveOnly && !comment.isNullOrEmpty()) {

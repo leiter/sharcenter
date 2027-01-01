@@ -8,25 +8,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
-import cut.the.crap.data.domain.ContentItem
-import cut.the.crap.data.domain.ContentItemRepository
 import cut.the.crap.data.preferences.CampaignCountryHistoryRepository
 import cut.the.crap.data.preferences.SettingsRepository
 import cut.the.crap.data.rest.campaign.CampaignRepository
-import cut.the.crap.intent.TwitterIntent
 import cut.the.crap.platform.Log
-import cut.the.crap.platform.UrlOpener
 import cut.the.crap.share.HandleResult
+import cut.the.crap.share.LinkResolution
+import cut.the.crap.share.ShareCompleter
+import cut.the.crap.share.SharedDraftOutcome
 import cut.the.crap.share.ResolveResult
-import cut.the.crap.share.SaveResult
 import cut.the.crap.share.ShareFinish
 import cut.the.crap.share.SharedDraftEntry
 import cut.the.crap.share.SharedUrlProcessor
 import cut.the.crap.shared.resources.Res
-import cut.the.crap.shared.resources.share_toast_handle_exists
-import cut.the.crap.shared.resources.share_toast_handle_saved
-import cut.the.crap.shared.resources.share_toast_link_resolved_saved
-import cut.the.crap.shared.resources.share_toast_link_saved
 import cut.the.crap.shared.resources.share_toast_received_image
 import cut.the.crap.shared.resources.share_toast_unsupported_type
 import cut.the.crap.shared.resources.share_toast_x_login_prompt
@@ -34,6 +28,7 @@ import cut.the.crap.shared.resources.share_toast_x_session_expired
 import cut.the.crap.ui.XLoginActivity
 import cut.the.crap.ui.content.settings.ThemePreference
 import cut.the.crap.ui.content.share.ShareEditDialog
+import cut.the.crap.ui.content.share.shareMessage
 import cut.the.crap.ui.theme.MyAppTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -53,14 +48,16 @@ class ShareReceiverActivity : ComponentActivity() {
      */
     private val processor: SharedUrlProcessor by inject()
 
-    // Backs the edit dialog's optional comment/quote: "Save as Post" and the campaign-text picker.
-    private val contentItemRepository: ContentItemRepository by inject()
+    /**
+     * Saves the dialog's draft and hands the text to X. Shared with desktop, so the order of
+     * operations exists once instead of once per platform.
+     */
+    private val completer: ShareCompleter by inject()
+
+    // Backs the edit dialog's campaign-text picker.
     private val campaignRepository: CampaignRepository by inject()
 
-    /** Hands the composed text back to X as a reply or a quote — see [ShareFinish]. */
-    private val urlOpener: UrlOpener by inject()
-
-    /** Remembers which country's text was used, to offer it first next time. */
+    /** Ranks the picker's countries by use; the completer records each use. */
     private val countryHistoryRepository: CampaignCountryHistoryRepository by inject()
 
     // Store pending URL for retry after login
@@ -231,54 +228,32 @@ class ShareReceiverActivity : ComponentActivity() {
     /**
      * Saves what the dialog collected, then optionally hands the text to X.
      *
-     * [draft] is the same value an iOS share extension writes into its inbox; [then] is the part a
-     * share extension cannot have, so it travels separately — see [ShareFinish].
+     * The whole sequence — store, keep the comment as a Post, learn the country, enrich, open X —
+     * lives in [ShareCompleter] now, shared with desktop and available to iOS. This method is only
+     * the Android end of it: the link was already resolved up in [processUrl] (which is where the
+     * interactive X sign-in can run), so that is declared rather than done twice, and the toast is
+     * handed in so it appears as soon as the link is stored rather than after the networked
+     * enrichment.
+     *
+     * `lifecycleScope` is cancelled by [finish], so the completer must return before it is called.
      */
     private suspend fun insertAndFinish(
         draft: SharedDraftEntry,
         then: ShareFinish,
         wasResolved: Boolean,
     ) {
-        val (url, keywords, comment, saveAsPost, saveToLink, campaignId, countryCode) = draft
-
-        // Insert first and toast immediately, then enrich — enrichment does network I/O, so the
-        // user sees "saved" without waiting on it. lifecycleScope is cancelled on finish(), so
-        // enrichSaved must complete before finish().
-        val result: SaveResult = processor.insertLink(
-            url, keywords, wasResolved,
-            comment = comment.takeIf { saveToLink },
+        completer.complete(
+            draft = draft,
+            then = then,
+            resolution = LinkResolution.Done(wasResolved),
+            onSaved = { outcome ->
+                Toast.makeText(
+                    this@ShareReceiverActivity,
+                    outcome.shareMessage(),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
         )
-
-        if (saveAsPost && !comment.isNullOrBlank()) {
-            contentItemRepository.insert(ContentItem(text = comment, isActive = false))
-        }
-
-        // Remembered here rather than when the country was tapped: "last used" should mean last
-        // actually used, and a write started in the picker's own scope would be cancelled when
-        // that dialog leaves composition, which happens immediately on pick.
-        if (campaignId != null && countryCode != null) {
-            countryHistoryRepository.remember(campaignId, countryCode)
-        }
-
-        val message = if (result.wasResolved) {
-            getString(Res.string.share_toast_link_resolved_saved)
-        } else {
-            getString(Res.string.share_toast_link_saved)
-        }
-        Toast.makeText(this@ShareReceiverActivity, message, Toast.LENGTH_SHORT).show()
-
-        processor.enrichSaved(url, result.savedAt)
-
-        // Saving always happens; handing off to X is the extra. Ordered this way so a failure to
-        // find an app for the intent still leaves the link (and the drafted text) stored.
-        if (then != ShareFinish.SaveOnly && !comment.isNullOrBlank()) {
-            val intent = when (then) {
-                ShareFinish.CommentOnX -> TwitterIntent.commentOn(url, comment)
-                ShareFinish.QuoteOnX -> TwitterIntent.quote(url, comment)
-                ShareFinish.SaveOnly -> error("unreachable")
-            }
-            urlOpener.open(intent.url)
-        }
         finish()
     }
 
@@ -288,11 +263,8 @@ class ShareReceiverActivity : ComponentActivity() {
      */
     private suspend fun saveHandleAndFinish(handle: String) {
         val result: HandleResult = processor.saveHandle(handle)
-        val message = if (result.alreadyExisted) {
-            getString(Res.string.share_toast_handle_exists, result.handle)
-        } else {
-            getString(Res.string.share_toast_handle_saved, result.handle)
-        }
+        // Worded by the shared mapping, so this says the same as the completer's own handle case.
+        val message = SharedDraftOutcome.HandleSaved(result).shareMessage()
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         finish()
     }

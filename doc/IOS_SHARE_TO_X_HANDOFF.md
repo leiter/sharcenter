@@ -115,11 +115,12 @@ half: show the shared dialog when `drainShareInbox()` finds a post link, and com
   device by eye, but the owed check — `Log.d` the intent URL, run reply and quote, confirm it
   matches what `ShareUrlTest` asserts — was never run. Do this on Android before building the iOS
   equivalent, so the shared `TwitterIntent` is known-good first.
-  **Partly discharged 2027-01-01:** `ShareCompleterTest` now asserts the exact URL handed to the
-  opener for a reply and for a quote, draft in, URL out — so the path from the dialog's draft to
-  the browser is pinned by a test on every platform that uses `ShareCompleter`. Android still
-  builds its own intent inside `ShareActivity.insertAndFinish`, so the device check remains owed
-  *for Android specifically* until that converges on `ShareCompleter`.
+  **Discharged in test 2027-01-01:** `ShareCompleterTest` asserts the exact URL handed to the
+  opener for a reply and for a quote, draft in, URL out, and `ShareActivity.insertAndFinish` now
+  delegates to `ShareCompleter` rather than building its own intent — so Android, desktop and any
+  future iOS caller all go through the path that test pins. A device run is still worth doing once
+  for the parts a JVM test cannot see (that X accepts the URL and shows the right post), but it is
+  no longer the only thing standing between this feature and a known-good `TwitterIntent`.
 - The share dialog only appears when Settings → **"Edit links before saving"** is on. It read
   `false` on the test device. Anyone reproducing the flow must turn it on first.
 

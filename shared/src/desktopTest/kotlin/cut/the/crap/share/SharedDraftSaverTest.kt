@@ -60,6 +60,51 @@ class SharedDraftSaverTest {
     }
 
     @Test
+    fun `a caller that already resolved is not made to resolve again`() = runBlocking {
+        // Android resolves up front, because only it can run the interactive X sign-in. Resolving
+        // a second time here would be a needless round trip and a second chance to hit auth.
+        val outcome = saver.save(
+            SharedDraftEntry(url = "https://t.co/x"),
+            resolution = LinkResolution.Done(wasResolved = true),
+        )
+
+        assertThat(links.getStoredItems().single().link).isEqualTo("https://t.co/x")
+        assertThat((outcome as SharedDraftOutcome.LinkSaved).result.wasResolved).isTrue()
+    }
+
+    @Test
+    fun `an edit made after resolving is what gets saved`() = runBlocking {
+        // The dialog lets the link be edited after it was resolved; the edit is the intent.
+        saver.save(
+            SharedDraftEntry(url = " https://example.com/edited-by-hand "),
+            resolution = LinkResolution.Done(wasResolved = false),
+        )
+
+        assertThat(links.getStoredItems().single().link).isEqualTo("https://example.com/edited-by-hand")
+    }
+
+    @Test
+    fun `saved is reported before the enrichment runs`() = runBlocking {
+        val order = mutableListOf<String>()
+        val enriching = object : SharedLinkHandler {
+            override fun recognizes(url: String) = true
+            override suspend fun resolve(url: String) = UrlResolution.Resolved(url, changed = false)
+            override fun handleToSaveInstead(url: String): String? = null
+            override suspend fun enrich(contentLink: ContentLink): ContentLink? {
+                order += "enrich"
+                return null
+            }
+        }
+        val saver = SharedDraftSaver(SharedUrlProcessor(links, keywords, listOf(enriching)), posts, history)
+
+        saver.save(SharedDraftEntry(url = "https://example.com/a")) { order += "saved" }
+
+        // The share sheet says "saved" and closes; waiting for a network fetch first would make
+        // every share feel as slow as its slowest enrichment.
+        assertThat(order).containsExactly("saved", "enrich").inOrder()
+    }
+
+    @Test
     fun `the link is resolved before it is saved`() = runBlocking {
         val outcome = saver.save(SharedDraftEntry(url = "https://t.co/x"))
 

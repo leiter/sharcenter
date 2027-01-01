@@ -34,16 +34,11 @@ import cut.the.crap.platform.Clipboard
 import cut.the.crap.platform.Log
 import cut.the.crap.platform.Notifier
 import cut.the.crap.share.ShareCompleter
-import cut.the.crap.share.SharedDraftOutcome
 import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.share_desktop_drop_hint
-import cut.the.crap.shared.resources.share_toast_handle_exists
-import cut.the.crap.shared.resources.share_toast_handle_saved
-import cut.the.crap.shared.resources.share_toast_link_resolved_saved
-import cut.the.crap.shared.resources.share_toast_link_saved
 import cut.the.crap.ui.content.share.ShareEditDialog
+import cut.the.crap.ui.content.share.shareMessage
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.awt.datatransfer.DataFlavor
@@ -140,32 +135,13 @@ fun ShareLinkEntry(
                     state.close()
                     scope.launch {
                         val outcome = completer.complete(draft, then)
-                        notifier.show(outcome.message())
+                        notifier.show(outcome.shareMessage())
                     }
                 },
                 onCancel = { state.close() },
             )
         }
     }
-}
-
-/** What a finished share says to the user — the same wording the Android share sheet uses. */
-private suspend fun SharedDraftOutcome.message(): String = when (this) {
-    is SharedDraftOutcome.LinkSaved -> if (result.wasResolved) {
-        getString(Res.string.share_toast_link_resolved_saved)
-    } else {
-        getString(Res.string.share_toast_link_saved)
-    }
-
-    is SharedDraftOutcome.HandleSaved -> if (result.alreadyExisted) {
-        getString(Res.string.share_toast_handle_exists, result.handle)
-    } else {
-        getString(Res.string.share_toast_handle_saved, result.handle)
-    }
-
-    // The dialog's Save is disabled on a blank link, so this is only reachable if one is dropped
-    // that turns out to be nothing but whitespace.
-    SharedDraftOutcome.Skipped -> getString(Res.string.share_desktop_drop_hint)
 }
 
 /** The text of a drop, whatever flavour the source offered it in. */
