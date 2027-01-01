@@ -1,7 +1,11 @@
 # Handoff: share-to-X on iOS
 
 Written 2026-12-26 on Linux, at the end of the Android share-to-X work, so the next session on
-macOS can pick this up without re-deriving it. Companion to
+macOS can pick this up without re-deriving it. **Revised 2027-01-01** against branch
+`desktop-integration`, after the share dialog was lifted into `commonMain` and the desktop client
+was finished and verified by hand; §2 in particular said something that is no longer true. Still
+written from Linux, so every claim about Swift below is read from the source, not from a run.
+Companion to
 [`IOS_IMPLEMENTATION_PLAN.md`](IOS_IMPLEMENTATION_PLAN.md) (overall iOS state) and
 [`CAMPAIGN_UX_REVIEW.md`](CAMPAIGN_UX_REVIEW.md) (why this feature exists).
 
@@ -67,47 +71,70 @@ URL; every platform already has a `UrlOpener` actual (`openURL` on iOS).
 
 ## 2. What *was* Android-only, and is the actual iOS gap
 
-> **Updated 2027-01-01, on branch `desktop-integration`.** The dialog has since been lifted into
-> `commonMain` — recommendation (1) below, minus the Swift-side work. `ShareEditDialog` now lives
-> in `shared/.../ui/content/share/ShareEditDialog.kt`, hands back the `SharedDraftEntry` this
-> document's §1 already listed as shared, and is covered by six Compose UI tests on the desktop
-> target. `ShareCompleter` (`shared/.../share/ShareCompleter.kt`) adds the X hand-off on top of
-> `SharedDraftSaver`. So for iOS the remaining work is only to call them from the drain path; the
-> rest of this section is kept because the three options and their costs are still the decision.
+> **This section was wrong, and is rewritten.** It previously said the iOS extension is
+> "deliberately capture-only" with "no dialog". That has not been true for some time: the
+> extension renders a full native edit form. The gap is real but much narrower than the old text
+> claimed, and the three options it listed were partly answered by work already done in Swift.
 
-The **interactive share dialog** was Android-only: `ShareEditDialog`, `ShareDraft` and the whole
-decision flow lived in `app/src/main/java/cut/the/crap/ShareActivity.kt`. That was the surface
-carrying:
+### What exists on each platform now
 
-- "Reply on X" / "Quote on X", shown only when the shared link is a real post link
-- "Use campaign text…", the picker, and the one-tap pick for single-language countries
-- recording the picked country so it sorts to the top next time
+| | Android | iOS | Desktop |
+|---|---|---|---|
+| Way in | `ACTION_SEND` share sheet | Share Extension | drop / Ctrl+L / toolbar button |
+| Edit form | `ShareEditDialog` (commonMain) | `ShareEditForm` (native SwiftUI) | `ShareEditDialog` (commonMain) |
+| Campaign picker | shared `CampaignPostPickerBody` | reimplemented in Swift | shared |
+| Reply / Quote on X | yes | **no — "Copy text" instead** | yes |
+| Save path | `ShareCompleter` | `SharedDraftSaver` (no X hand-off) | `ShareCompleter` |
 
-iOS's extension is deliberately **capture-only**: it writes the URL into `<AppGroup>/inbox/` and
-completes; `drainShareInbox()` later runs the *non-interactive* save path on next foreground. By
-design there is no dialog, so there is no place for the X buttons or the picker to appear.
+The extension is `iosApp/ShareExtension/` — `ShareViewController.swift` (host, theme, confirmation)
+and `ShareViews.swift` (`ShareEditForm`: link, keywords, comment, campaign pick, save
+destinations). It deliberately does **not** link `Shared.framework`, to stay inside the extension's
+~120 MB budget; it reads labels, theme and campaign data from a snapshot the app keeps in the App
+Group, and writes one `InboxEntry` back. `drainShareInbox()`
+(`shared/src/iosMain/.../share/ShareInbox.kt:128`) does the real save on next foreground.
 
-**This is the one real design decision waiting on macOS.** Three options, in the order I'd consider
-them:
+### The actual gap: the X hand-off, and only that
 
-1. **Dialog in the app, on drain.** The extension keeps capturing silently; when the app next comes
-   to the foreground and `drainShareInbox()` finds a post link, the app shows the same dialog (the
-   shared `CampaignPostPickerBody` plus Reply/Quote) before saving. Cheapest — the Swift side does
-   not change at all, and the dialog becomes shared code that Android can adopt too. Cost: the user
-   taps share, then has to open the app, so the reply is not one gesture.
-2. **Full UI in the extension.** Link `Shared.framework` into the extension target and render the
-   dialog there. One gesture, matches Android. Cost: the extension process is memory-limited and the
-   plan deliberately avoided running the Kotlin stack in it; `openURL` from an extension needs
-   `extensionContext.open`, not `UIApplication.shared.open`.
-3. **Native Swift mini-dialog in the extension**, writing the chosen action into the inbox file
-   alongside the URL; the app opens X on drain. Middle ground, but duplicates the picker in Swift.
+`ShareViews.swift:73-75` states it plainly:
 
-My recommendation is (1) first — it ships the feature on iOS without touching the extension, and it
-promotes the dialog into `commonMain`, which is where it should have been anyway.
+> Android's "Reply on X" / "Quote on X" are absent because an extension may not open another app;
+> "Copy text" stands in for them.
 
-The promotion is done (see the note at the top of this section); what is left of (1) is the iOS
-half: show the shared dialog when `drainShareInbox()` finds a post link, and complete it through
-`ShareCompleter` instead of `SharedDraftSaver`.
+So commenting on an X post from an iPhone costs four steps — share, write or pick the text, **Copy
+text**, then switch to X by hand, open the post, reply, paste — against Android's single chain. The
+comment survives; the reply *context* does not.
+
+**An unresolved contradiction to settle on the Mac.** `ShareViews.swift` says an extension may not
+open another app. §2 option 2 below says it needs `extensionContext.open(_:)` rather than
+`UIApplication.shared.open` — i.e. that it *is* possible. Both cannot be right. `extensionContext.open`
+does exist; whether it reliably opens `https://x.com/intent/tweet?...` from a *share* extension is
+the open question, and it decides between the options. Ten minutes on a Mac settles what no amount
+of reading from Linux will.
+
+### The three options, re-scored
+
+1. **Dialog in the app, on drain.** The extension keeps capturing; when `drainShareInbox()` finds a
+   post link, the app shows the shared `ShareEditDialog` and finishes through `ShareCompleter`.
+   **Now much cheaper than when this was written**, because the dialog and the hand-off are both
+   already shared code, runtime-verified on Android and desktop. No Swift changes at all. Cost: the
+   user shares, then opens the app — two gestures, not one. Also means two edit forms exist (Swift
+   in the extension, Compose in the app), which is the main argument against.
+2. **Full UI in the extension.** Link `Shared.framework` in and render the shared dialog there.
+   One gesture, matches Android, and deletes the Swift form. Cost: the Kotlin stack
+   (SQLDelight/Ktor/Koin) in a memory-limited extension process, which the plan deliberately
+   avoided; plus the `extensionContext.open` question above.
+3. **Add the X action to the Swift form.** The smallest change by far: the form already exists and
+   already has the comment and the campaign pick. Either call `extensionContext.open` directly if
+   that works, or write the chosen action into the inbox entry beside the URL and let the app open
+   X on drain — which needs no new Swift UI, only a field and a branch in `drainShareInbox()`.
+
+**Revised recommendation: (3), in its inbox-field form.** The old text recommended (1) because the
+dialog was Android-only and promoting it was worth doing for its own sake. That promotion has since
+happened for other reasons, so (1)'s main benefit is already banked — and (1) would leave the user
+sharing into a form and then meeting a *second*, different form in the app. (3) keeps the one form
+the user already sees, needs no framework in the extension, and reuses `ShareCompleter` for the
+hand-off. Prefer the inbox-field variant over `extensionContext.open` even if that call works: the
+app opening X is a path already proven on two platforms.
 
 ## 3. Still owed from the Android side
 
@@ -121,6 +148,12 @@ half: show the shared dialog when `drainShareInbox()` finds a post link, and com
   future iOS caller all go through the path that test pins. A device run is still worth doing once
   for the parts a JVM test cannot see (that X accepts the URL and shows the right post), but it is
   no longer the only thing standing between this feature and a known-good `TwitterIntent`.
+  **Discharged on device 2027-01-01:** run on a Pixel 2 (API 30) with a real post,
+  `https://x.com/jack/status/20`. X opened showing jack's actual post as the parent, "Antwort an
+  @jack", and the drafted campaign text. An earlier attempt with a *synthetic* tweet id opened X
+  in reply mode but rendered no parent, which looks like success and proves nothing — use a real
+  post when repeating this on iOS. The desktop half was verified the same day: the browser opens a
+  signed-in composer at x.com. So `TwitterIntent` is now known-good on two platforms.
 - The share dialog only appears when Settings → **"Edit links before saving"** is on. It read
   `false` on the test device. Anyone reproducing the flow must turn it on first.
 
@@ -134,16 +167,23 @@ Carried here so one Mac session can clear them together:
 - Verify iOS local backup on a simulator (file appears under Files, WAL checkpoint produced a
   readable copy, retention prunes to N).
 - Verify `LocaleFormat` number/date output on a running screen (the known compiles-but-wrong class).
-- Push `.github/workflows/ci.yml` — written and locally validated, never committed; needs a
-  `workflow`-scoped token or the GitHub web UI. Until it lands, the macOS CI job that runs
-  `iosSimulatorArm64Test` and links the framework has never run.
-- Production API base URL: iOS `MainViewController.kt` and `desktopApp/Main.kt` still hardcode the
-  dev LAN URL with `isDebug = true`.
+- ~~Push `.github/workflows/ci.yml`~~ — **done.** Both `ci.yml` and `ios.yml` are committed. The
+  iOS job is pinned to `macos-15` and runs only when iOS-relevant files change (`face5b6`,
+  `19c5e1f`). Whether it has ever actually *passed* is still unknown from here — check the Actions
+  tab first thing.
+- Production API base URL: **iOS still hardcodes it**, `MainViewController.kt:54`
+  (`DEV_API_BASE_URL = "http://192.168.1.100:8080"`, reachable only on the author's LAN). Desktop
+  no longer does — `desktopApp/Main.kt` resolves it from the `sharecenter.apiBaseUrl` system
+  property, then `SHARECENTER_API_BASE_URL`, then that same constant as fallback, and logs what it
+  resolved at startup. Worth copying that shape to iOS (Info.plist key or scheme env var), though
+  note the ATS cleartext exception documented above `DEV_API_BASE_URL` must go when a real `https`
+  endpoint exists. The project has no production API URL yet: `app/build.gradle.kts:68` still
+  carries the TODO in the *release* build type, so Android ships the LAN host too.
 
 ## 5. First commands on the Mac
 
 ```sh
-./gradlew :shared:desktopTest                      # 446 tests, 0 failures as of this commit
+./gradlew :shared:desktopTest                      # 545 tests, 0 failures as of 2027-01-01
 ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64   # the real portability gate
 cd iosApp && xcodegen generate && open iosApp.xcodeproj
 ```
@@ -151,3 +191,89 @@ cd iosApp && xcodegen generate && open iosApp.xcodeproj
 Linking is a distinct gate from compiling on Kotlin/Native — several dependencies compile fine and
 fail only at link (§3.6 of the iOS plan). Run the link task before assuming the new shared code is
 iOS-clean; the Linux side cannot prove it.
+
+---
+
+## 6. Handover: the first session on the Mac
+
+Written for whoever picks this up on macOS, agent or human. Everything above was written from
+Linux, where no part of the iOS build can run — so treat the Swift claims as *read*, not *tested*,
+and check them before building on them.
+
+### Establish ground truth before changing anything
+
+Run these in order. Each one can fail for reasons that have nothing to do with this feature, and
+finding that out after writing code wastes the session.
+
+```sh
+./gradlew :shared:desktopTest                           # 545 tests — the shared logic still passes
+./gradlew :shared:linkDebugFrameworkIosSimulatorArm64   # the real portability gate
+cd iosApp && xcodegen generate && open iosApp.xcodeproj # build + run on a Simulator
+```
+
+The link task is the one that matters. Kotlin/Native compiles plenty that fails only at link
+(§3.6 of the iOS plan), and **none of the code written since 2026-12-26 — `ShareEditDialog`,
+`ShareCompleter`, `ShareOutcomeMessage`, `LinkResolution` — has ever been linked for iOS.** It is
+all `commonMain` and all covered by desktop tests, but desktop is a JVM target and proves nothing
+about Native. If something there is iOS-hostile, this is where it surfaces.
+
+Then check the Actions tab: `ios.yml` is committed and pinned to `macos-15`, but whether that job
+has ever gone green is not knowable from Linux.
+
+### Settle the one open question first
+
+Does `extensionContext.open(URL)` actually open `https://x.com/intent/tweet?...` from a **share**
+extension? Write the three lines, run it on a device or Simulator, watch whether X opens. The
+answer picks the implementation and takes minutes; the contradiction it resolves is recorded in §2.
+
+### Then implement — the recommended shape
+
+Option (3), inbox-field variant. Four small changes, no new UI:
+
+1. **`iosApp/ShareExtension/ShareModels.swift`** — add a field to `InboxEntry` for the finish
+   action, matching `ShareFinish` (`SaveOnly` / `CommentOnX` / `QuoteOnX`). Encode it as a string;
+   this file is a wire format shared with Kotlin.
+2. **`iosApp/ShareExtension/ShareViews.swift`** — in `ShareEditForm`, show "Reply on X" / "Quote on
+   X" when the link is a post link, and set that field. Mirror Android's gating exactly: the
+   buttons appear only when the URL parses as a tweet, and are enabled only when the comment is
+   non-blank. Keep "Copy text" — it is the fallback when the user is not signed in.
+3. **`shared/src/commonMain/.../share/SharedDraft.kt`** — read the new field on
+   `SharedDraftEntry`. Two things that file already tells you, both load-bearing:
+   - `ShareFinish` is deliberately *not* a field of `SharedDraftEntry`, because that type is a
+     file format shared with Swift and "a share extension cannot open another app, so the hand-off
+     has no meaning there" (`ShareFinish.kt`). Adding it reverses that reasoning — say so in the
+     commit, and delete the stale sentence rather than leaving it to mislead the next reader.
+   - **Add the field with a default.** `SharedDraftEntry`'s KDoc makes this a rule: the extension
+     writes these as `<uuid>.json` into the App Group inbox, so an entry written by an *older*
+     extension must still decode after an app update. `ShareFinish.SaveOnly` is the right default
+     — it is exactly the old behaviour.
+4. **`shared/src/iosMain/.../share/ShareInbox.kt:128`** — `drainShareInbox()` currently calls
+   `saver.save(entry)` directly. Switch to `koin.get<ShareCompleter>().complete(entry, then)`.
+   That single swap is what gives iOS the X hand-off, and it is the same call Android's
+   `ShareActivity.insertAndFinish` and the desktop `ShareLinkEntry` already make.
+
+Step 4 alone, with `then` hardcoded, is a worthwhile first commit: it proves the hand-off works on
+iOS before any Swift changes.
+
+### Repo gotchas that will cost you an hour each
+
+- **`local.properties` is not in the repo.** Write `sdk.dir=$HOME/Library/Android/sdk` or open the
+  project in Android Studio once. See §0.
+- **The release keystore path is hardcoded** to a Linux path and guarded by `.exists()`, so a
+  release build on the Mac silently produces an **unsigned** APK rather than failing. §0 again.
+- **The App Group `group.cut.the.crap.sharecenter` may not be registered** in the Apple developer
+  account. Until it is, the extension and the app cannot see the same inbox and nothing arrives.
+  This is §4's first item and blocks all end-to-end testing.
+- **The share dialog is off by default.** Settings → "Edit links before saving" must be ON, on both
+  Android and iOS, or the flow saves silently and you will think you broke it.
+- **Verify with a real post, never a synthetic tweet id.** `https://x.com/jack/status/20` works. A
+  made-up id opens X in reply mode with no parent rendered — indistinguishable from success at a
+  glance, and it wasted a device run here. See §3.
+- **Android's `debug` build type minifies.** Instrumented tests need the non-minified
+  `instrumentation` variant: `connectedInstrumentationAndroidTest`.
+
+### What "done" looks like
+
+Sharing an X post from the X app on an iPhone, writing or picking a comment, tapping "Reply on X",
+and landing in a signed-in X composer with the campaign text and the original post shown above it
+— the same thing that was verified on a Pixel 2 and in a desktop browser on 2027-01-01.
