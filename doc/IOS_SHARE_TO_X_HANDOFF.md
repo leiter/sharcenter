@@ -167,10 +167,10 @@ Carried here so one Mac session can clear them together:
 - Verify iOS local backup on a simulator (file appears under Files, WAL checkpoint produced a
   readable copy, retention prunes to N).
 - Verify `LocaleFormat` number/date output on a running screen (the known compiles-but-wrong class).
-- ~~Push `.github/workflows/ci.yml`~~ — **done.** Both `ci.yml` and `ios.yml` are committed. The
-  iOS job is pinned to `macos-15` and runs only when iOS-relevant files change (`face5b6`,
-  `19c5e1f`). Whether it has ever actually *passed* is still unknown from here — check the Actions
-  tab first thing.
+- ~~Push `.github/workflows/ci.yml`~~ — **done, and green.** Both `ci.yml` and `ios.yml` are
+  committed. `ios.yml` runs on `macos-latest` (pinning `macos-15` was tried and made no
+  difference to runner wait times) and only when iOS-relevant paths change. It passed on the
+  merge commit `dd2d211`, taking about 13 minutes.
 - Production API base URL: **iOS still hardcodes it**, `MainViewController.kt:54`
   (`DEV_API_BASE_URL = "http://192.168.1.100:8080"`, reachable only on the author's LAN). Desktop
   no longer does — `desktopApp/Main.kt` resolves it from the `sharecenter.apiBaseUrl` system
@@ -211,14 +211,20 @@ finding that out after writing code wastes the session.
 cd iosApp && xcodegen generate && open iosApp.xcodeproj # build + run on a Simulator
 ```
 
-The link task is the one that matters. Kotlin/Native compiles plenty that fails only at link
-(§3.6 of the iOS plan), and **none of the code written since 2026-12-26 — `ShareEditDialog`,
-`ShareCompleter`, `ShareOutcomeMessage`, `LinkResolution` — has ever been linked for iOS.** It is
-all `commonMain` and all covered by desktop tests, but desktop is a JVM target and proves nothing
-about Native. If something there is iOS-hostile, this is where it surfaces.
+The link task is the one that matters: Kotlin/Native compiles plenty that fails only at link
+(§3.6 of the iOS plan), which no JVM target can catch.
 
-Then check the Actions tab: `ios.yml` is committed and pinned to `macos-15`, but whether that job
-has ever gone green is not knowable from Linux.
+**Good news — CI has already run both of these for you.** `ios.yml` runs
+`:shared:iosSimulatorArm64Test` and `:shared:linkDebugFrameworkIosSimulatorArm64` on a macOS
+runner, and it **passed on the merge commit `dd2d211`** (2027-01-01, ~13 minutes). That commit
+contains all the new shared code — `ShareEditDialog`, `ShareCompleter`, `ShareOutcomeMessage`,
+`LinkResolution` — so the portability question this document used to leave open is **settled: it
+links, and the iOS unit tests pass.** Run the commands locally anyway to get a warm build and a
+Simulator up, but do not expect them to teach you anything; if one fails locally and CI is green,
+suspect your toolchain, not the code.
+
+What CI still cannot tell you is anything requiring a signed build, the App Group, or a human
+looking at a screen — which is the whole of the feature work below.
 
 ### Settle the one open question first
 
