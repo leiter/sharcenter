@@ -40,9 +40,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +53,8 @@ import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.PlatformUri
 import cut.the.crap.platform.rememberFilePicker
 import cut.the.crap.platform.savedFilesLocation
+import cut.the.crap.platform.Clipboard
+import cut.the.crap.platform.copyConfirmed
 import cut.the.crap.shared.resources.identity_delete
 import cut.the.crap.shared.resources.identity_delete_body
 import cut.the.crap.shared.resources.identity_delete_body_count
@@ -111,13 +111,10 @@ fun IdentityScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val notifier: Notifier = koinInject()
-    val clipboard = LocalClipboardManager.current
+    val clipboard: Clipboard = koinInject()
     val copiedMessage = stringResource(Res.string.identity_copied)
 
-    val copy: (String) -> Unit = { text ->
-        clipboard.setText(AnnotatedString(text))
-        notifier.show(copiedMessage)
-    }
+    val copy: (String) -> Unit = { text -> clipboard.copyConfirmed(text) { notifier.show(copiedMessage) } }
 
     // Re-check with the server whenever the screen comes back into view (see onScreenResumed).
     LifecycleResumeEffect(viewModel) {

@@ -24,6 +24,8 @@ import androidx.navigation.compose.rememberNavController
 import cut.the.crap.data.rest.identity.IdentityRepository
 import cut.the.crap.platform.FlowNotifier
 import cut.the.crap.platform.Notifier
+import cut.the.crap.platform.Clipboard
+import cut.the.crap.fake.FakeClipboard
 import kotlinx.coroutines.runBlocking
 import cut.the.crap.fake.testIdentityViewModel
 import org.koin.compose.KoinApplication
@@ -45,7 +47,11 @@ class IdentityScreenTest {
 
     // Only the Notifier goes through Koin — the view model is passed in directly, so the test
     // does not depend on a ViewModelStoreOwner being present in a bare composition.
-    private val notifierModule = module { single<Notifier> { FlowNotifier() } }
+    // The screen copies through the injected Clipboard (so Android 13+ can skip the app's message).
+    private val notifierModule = module {
+        single<Notifier> { FlowNotifier() }
+        single<Clipboard> { FakeClipboard() }
+    }
 
     private fun ComposeUiTest.scrollTo(text: String) {
         onNodeWithTag(IDENTITY_LIST_TAG).performScrollToNode(hasText(text))

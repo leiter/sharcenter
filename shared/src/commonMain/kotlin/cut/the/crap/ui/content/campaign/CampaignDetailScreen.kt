@@ -45,8 +45,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -78,6 +76,7 @@ import cut.the.crap.shared.resources.campaign_detail_reach_out_desc
 import cut.the.crap.shared.resources.campaign_list_retry
 import cut.the.crap.shared.resources.campaign_manage_generate_invite
 import cut.the.crap.shared.resources.campaign_manage_invite_copy
+import cut.the.crap.shared.resources.campaign_manage_invite_copied
 import cut.the.crap.shared.resources.campaign_manage_invite_error
 import cut.the.crap.shared.resources.campaign_manage_invite_generated
 import cut.the.crap.shared.resources.campaign_manage_invite_role_editor
@@ -104,6 +103,9 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Search
 import cut.the.crap.data.rest.campaign.CampaignRepositoryImpl
 import cut.the.crap.platform.ReminderScheduler
+import cut.the.crap.platform.Clipboard
+import cut.the.crap.platform.copyConfirmed
+import cut.the.crap.platform.Notifier
 import cut.the.crap.reminder.ACTION_REMINDERS_ROUTE
 import cut.the.crap.shared.resources.reminders_open_cd
 import cut.the.crap.shared.resources.search_cd_search
@@ -500,7 +502,9 @@ private fun ReplaceItemsDialog(campaignId: String, onDismiss: () -> Unit, onRepl
 @Composable
 private fun InviteDialog(campaignId: String, onDismiss: () -> Unit) {
     val repository: CampaignRepository = koinInject()
-    val clipboard = LocalClipboardManager.current
+    val clipboard: Clipboard = koinInject()
+    val notifier: Notifier = koinInject()
+    val copiedMessage = stringResource(Res.string.campaign_manage_invite_copied)
     val scope = rememberCoroutineScope()
 
     var role by remember { mutableStateOf("member") }
@@ -535,7 +539,7 @@ private fun InviteDialog(campaignId: String, onDismiss: () -> Unit) {
                     }
                 } else {
                     Text(stringResource(Res.string.campaign_manage_invite_generated, code!!))
-                    OutlinedButton(onClick = { clipboard.setText(AnnotatedString(code!!)) }) {
+                    OutlinedButton(onClick = { clipboard.copyConfirmed(code!!) { notifier.show(copiedMessage) } }) {
                         Text(stringResource(Res.string.campaign_manage_invite_copy))
                     }
                 }

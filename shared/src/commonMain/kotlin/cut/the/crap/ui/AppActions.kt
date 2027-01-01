@@ -10,6 +10,7 @@ import cut.the.crap.platform.NotificationDuration
 import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.Sharer
 import cut.the.crap.platform.UrlOpener
+import cut.the.crap.platform.copyConfirmed
 import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.campaign_post_copied
 import cut.the.crap.shared.resources.link_copied
@@ -62,8 +63,9 @@ fun handleAction(
         // its own clipboard preview, which is why the missing message went unnoticed there; iOS
         // and desktop showed nothing at all.
         is ContentLinkAction.CopyToClipboard -> {
-            clipboard.copy(action.item.link)
-            scope.launch { notifier.show(getString(Res.string.link_copied)) }
+            clipboard.copyConfirmed(action.item.link) {
+                scope.launch { notifier.show(getString(Res.string.link_copied)) }
+            }
         }
 
         is ContentLinkAction.ComposePost -> {
@@ -77,8 +79,9 @@ fun handleAction(
         }
 
         is ContentItemAction.CopyToClipboard -> {
-            clipboard.copy(action.contentItem.text)
-            scope.launch { notifier.show(getString(Res.string.campaign_post_copied)) }
+            clipboard.copyConfirmed(action.contentItem.text) {
+                scope.launch { notifier.show(getString(Res.string.campaign_post_copied)) }
+            }
         }
 
         is FileAction.BackupDatabase -> {
@@ -120,8 +123,9 @@ fun handleAction(
         is TextAction.CopyContentText -> {
             val currentText = postsViewModel.screenState.value.focusedContentText.newText
             if (currentText.isNotEmpty()) {
-                clipboard.copy(currentText)
-                scope.launch { notifier.show(getString(Res.string.campaign_post_copied)) }
+                clipboard.copyConfirmed(currentText) {
+                    scope.launch { notifier.show(getString(Res.string.campaign_post_copied)) }
+                }
             }
         }
 

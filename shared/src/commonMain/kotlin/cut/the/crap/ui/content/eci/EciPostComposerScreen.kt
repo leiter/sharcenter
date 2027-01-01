@@ -1,6 +1,8 @@
 package cut.the.crap.ui.content.eci
 
 import cut.the.crap.platform.Notifier
+import cut.the.crap.platform.Clipboard
+import cut.the.crap.platform.copyConfirmed
 
 import org.koin.compose.koinInject
 
@@ -49,10 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -351,13 +351,10 @@ private fun CountryRow(
     }
 
     val notifier: Notifier = koinInject()
-    val clipboard = LocalClipboardManager.current
+    val clipboard: Clipboard = koinInject()
     // Resolved in composition so the (non-composable) callback can just use the String.
     val postCopiedMessage = stringResource(Res.string.eci_post_copied)
-    val copyPost: (String) -> Unit = { text ->
-        clipboard.setText(AnnotatedString(text))
-        notifier.show(postCopiedMessage)
-    }
+    val copyPost: (String) -> Unit = { text -> clipboard.copyConfirmed(text) { notifier.show(postCopiedMessage) } }
 
     // One generated post per official language of the country.
     val posts: List<EciGeneratedPost> = remember(row, statistics, belowVariant, marginVariant, eligible) {

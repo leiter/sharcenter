@@ -319,6 +319,7 @@ The server stores a random user ID, this device's public key and, if you enter o
     <string name="campaign_manage_invite_role_editor">Editor</string>
     <string name="campaign_manage_invite_generated">Invite code: %1$s</string>
     <string name="campaign_manage_invite_copy">Copy code</string>
+    <string name="campaign_manage_invite_copied">Invite code copied</string>
     <string name="campaign_manage_invite_error">Could not create an invite. Try again.</string>
     <string name="campaign_manage_leave">Leave campaign</string>
     <string name="campaign_manage_leave_confirm_title">Leave this campaign?</string>

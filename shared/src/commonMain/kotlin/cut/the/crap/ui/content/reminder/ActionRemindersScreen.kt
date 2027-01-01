@@ -72,6 +72,7 @@ import cut.the.crap.data.rest.campaign.CampaignCountry
 import cut.the.crap.platform.Clipboard
 import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.rememberNotificationPermissionRequester
+import cut.the.crap.platform.copyConfirmed
 import cut.the.crap.shared.resources.*
 import cut.the.crap.tools.formatMediumDateForLanguage
 import cut.the.crap.tools.formatMediumDateTime
@@ -202,8 +203,7 @@ fun ActionRemindersScreen(
                         onDelete = { viewModel.delete(row.reminder) },
                         onCopy = {
                             row.nextPost?.let {
-                                clipboard.copy(it.text)
-                                notifier.show(postCopiedMessage)
+                                clipboard.copyConfirmed(it.text) { notifier.show(postCopiedMessage) }
                             }
                         },
                     )

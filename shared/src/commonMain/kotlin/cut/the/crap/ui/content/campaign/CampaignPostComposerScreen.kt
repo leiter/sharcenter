@@ -46,8 +46,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -64,6 +62,7 @@ import cut.the.crap.platform.Notifier
 import cut.the.crap.platform.ReminderScheduler
 import cut.the.crap.platform.Sharer
 import cut.the.crap.platform.UrlOpener
+import cut.the.crap.platform.copyConfirmed
 import cut.the.crap.reminder.ACTION_REMINDERS_ROUTE
 import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.action_back
@@ -370,13 +369,10 @@ private fun SelectableCountryItem(
     onToggleExpand: () -> Unit
 ) {
     val notifier: Notifier = koinInject()
-    val clipboard = LocalClipboardManager.current
+    val clipboard: Clipboard = koinInject()
     // Resolved in composition so the (non-composable) callback can just use the String.
     val postCopiedMessage = stringResource(Res.string.campaign_post_copied)
-    val copyPost: (String) -> Unit = { text ->
-        clipboard.setText(AnnotatedString(text))
-        notifier.show(postCopiedMessage)
-    }
+    val copyPost: (String) -> Unit = { text -> clipboard.copyConfirmed(text) { notifier.show(postCopiedMessage) } }
 
     // The chosen variant in each of the country's languages, minus anything the user hid.
     val posts: List<CampaignPost> = remember(country, variant, hiddenKeys, campaignId) {
