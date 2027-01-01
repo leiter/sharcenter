@@ -1,7 +1,13 @@
 package cut.the.crap.desktop
 
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.input.key.KeyShortcut
+import cut.the.crap.platform.Clipboard
+import org.koin.compose.koinInject
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.ktor2.KtorNetworkFetcherFactory
@@ -31,11 +37,19 @@ private const val API_BASE_URL = "http://192.168.1.100:8080"
 private const val CAMPAIGN_BASE_URL = "https://cutthecrap.link"
 
 /**
+ * The window menu that opens the share dialog. Plain constants rather than `Res.string`: reading a
+ * string resource suspends, and `MenuBar` is not a place that can wait.
+ */
+private const val SHARE_MENU = "Share"
+private const val SHARE_MENU_ADD_LINK = "Share a link…"
+
+/**
  * The desktop entry point. Starts the shared Koin graph (desktop bindings + the common modules),
  * installs the Coil image loader the same way `MyApplication` does on Android, then opens the
  * single application window hosting [App]. [KoinContext] bridges the started global Koin into the
  * composition so `koinViewModel()` / `koinInject()` resolve.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     startKoin {
         modules(
@@ -74,7 +88,24 @@ fun main() {
             title = "ShareCenter",
         ) {
             KoinContext {
-                App()
+                val shareLink = rememberShareLinkState()
+                val clipboard = koinInject<Clipboard>()
+
+                // Desktop's answer to the Android share sheet. A menu item rather than a button
+                // on the canvas: the window already carries a bottom bar and a compose FAB, and
+                // the one place guaranteed not to sit on top of a screen is the menu bar. Links
+                // can also simply be dropped on the window — see ShareLinkEntry.
+                MenuBar {
+                    Menu(SHARE_MENU, mnemonic = 'S') {
+                        Item(
+                            SHARE_MENU_ADD_LINK,
+                            shortcut = KeyShortcut(Key.L, ctrl = true),
+                            onClick = { shareLink.openFromClipboard(clipboard) },
+                        )
+                    }
+                }
+
+                App(shareLink)
             }
         }
     }

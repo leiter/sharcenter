@@ -65,10 +65,18 @@ All of it that *can* be, is in `commonMain` and is covered by `desktopTest`:
 So the *logic* of "answer an X post with campaign text" is platform-free. `TwitterIntent` returns a
 URL; every platform already has a `UrlOpener` actual (`openURL` on iOS).
 
-## 2. What is Android-only, and is the actual iOS gap
+## 2. What *was* Android-only, and is the actual iOS gap
 
-The **interactive share dialog** is Android-only: `ShareEditDialog`, `ShareDraft` and the whole
-decision flow live in `app/src/main/java/cut/the/crap/ShareActivity.kt`. That is the surface
+> **Updated 2027-01-01, on branch `desktop-integration`.** The dialog has since been lifted into
+> `commonMain` — recommendation (1) below, minus the Swift-side work. `ShareEditDialog` now lives
+> in `shared/.../ui/content/share/ShareEditDialog.kt`, hands back the `SharedDraftEntry` this
+> document's §1 already listed as shared, and is covered by six Compose UI tests on the desktop
+> target. `ShareCompleter` (`shared/.../share/ShareCompleter.kt`) adds the X hand-off on top of
+> `SharedDraftSaver`. So for iOS the remaining work is only to call them from the drain path; the
+> rest of this section is kept because the three options and their costs are still the decision.
+
+The **interactive share dialog** was Android-only: `ShareEditDialog`, `ShareDraft` and the whole
+decision flow lived in `app/src/main/java/cut/the/crap/ShareActivity.kt`. That was the surface
 carrying:
 
 - "Reply on X" / "Quote on X", shown only when the shared link is a real post link
@@ -97,12 +105,21 @@ them:
 My recommendation is (1) first — it ships the feature on iOS without touching the extension, and it
 promotes the dialog into `commonMain`, which is where it should have been anyway.
 
+The promotion is done (see the note at the top of this section); what is left of (1) is the iOS
+half: show the shared dialog when `drainShareInbox()` finds a post link, and complete it through
+`ShareCompleter` instead of `SharedDraftSaver`.
+
 ## 3. Still owed from the Android side
 
 - **Logged verification of the built X URL.** The reply/quote flow was confirmed working on the
   device by eye, but the owed check — `Log.d` the intent URL, run reply and quote, confirm it
   matches what `ShareUrlTest` asserts — was never run. Do this on Android before building the iOS
   equivalent, so the shared `TwitterIntent` is known-good first.
+  **Partly discharged 2027-01-01:** `ShareCompleterTest` now asserts the exact URL handed to the
+  opener for a reply and for a quote, draft in, URL out — so the path from the dialog's draft to
+  the browser is pinned by a test on every platform that uses `ShareCompleter`. Android still
+  builds its own intent inside `ShareActivity.insertAndFinish`, so the device check remains owed
+  *for Android specifically* until that converges on `ShareCompleter`.
 - The share dialog only appears when Settings → **"Edit links before saving"** is on. It read
   `false` on the test device. Anyone reproducing the flow must turn it on first.
 

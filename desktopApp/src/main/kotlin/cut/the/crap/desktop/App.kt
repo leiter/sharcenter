@@ -45,13 +45,17 @@ import org.koin.compose.viewmodel.koinViewModel
  * for the app-scoped ViewModels resolved here; screens inside the [NavigationGraph] get their own
  * store from each nav back-stack entry, exactly as on Android.
  *
+ * [ShareLinkEntry] wraps the navigation graph to give desktop the inbound half of the share
+ * feature, which on Android arrives as an `ACTION_SEND` intent and here has to be brought in by
+ * hand.
+ *
  * Database backup/restore/restart stay deferred on desktop (Decision C), but they are now wired
  * through the inert [cut.the.crap.desktop.DesktopBackupManager] / `DesktopAppRestarter` bindings
  * rather than empty lambdas — so a triggered backup/restore reports its "unsupported" result to the
  * user instead of doing nothing silently.
  */
 @Composable
-fun App() {
+fun App(shareLink: ShareLinkState) {
     val storeOwner = remember {
         object : ViewModelStoreOwner {
             override val viewModelStore = ViewModelStore()
@@ -116,13 +120,17 @@ fun App() {
                 color = MaterialTheme.colorScheme.background,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    NavigationGraph(
-                        navController = navController,
-                        action = action,
-                        linksViewModel = linksViewModel,
-                        postsViewModel = postsViewModel,
-                        settingsViewModel = settingsViewModel,
-                    )
+                    // Wraps the whole window: a desktop gets its links by drop or paste, since
+                    // there is no share sheet to receive them. See ShareLinkEntry.
+                    ShareLinkEntry(shareLink) {
+                        NavigationGraph(
+                            navController = navController,
+                            action = action,
+                            linksViewModel = linksViewModel,
+                            postsViewModel = postsViewModel,
+                            settingsViewModel = settingsViewModel,
+                        )
+                    }
 
                     SnackbarHost(
                         hostState = snackbarHostState,

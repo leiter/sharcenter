@@ -37,4 +37,7 @@ val shareModule = module {
 
     // Saves what the iOS Share Extension's form collected (see SharedDraft.kt).
     factory { SharedDraftSaver(get(), get(), get()) }
+
+    // The same save plus the X hand-off, for the platforms that have an interactive dialog.
+    factory { ShareCompleter(get(), get()) }
 }
