@@ -144,6 +144,8 @@
     <string name="share_edit_dialog_copy_text">Copy text</string>
     <string name="share_desktop_drop_hint">Drop a link here, or paste one into the dialog</string>
     <string name="share_desktop_paste_link">Paste a link from the clipboard</string>
+    <!-- Short form for the desktop toolbar button; the line above is its accessible description. -->
+    <string name="share_desktop_paste_action">Paste a link</string>
     <string name="share_toast_nothing_to_save">Nothing to save — the link was empty</string>
     <!-- iOS Share Extension: shown briefly before it closes. Generic on purpose: the app decides
          later whether the link becomes a link or a saved handle. -->

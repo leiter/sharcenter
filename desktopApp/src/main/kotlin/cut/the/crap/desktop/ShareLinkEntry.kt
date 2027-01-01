@@ -5,15 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -38,6 +43,7 @@ import cut.the.crap.platform.Notifier
 import cut.the.crap.share.ShareCompleter
 import cut.the.crap.shared.resources.Res
 import cut.the.crap.shared.resources.share_desktop_drop_hint
+import cut.the.crap.shared.resources.share_desktop_paste_action
 import cut.the.crap.shared.resources.share_desktop_paste_link
 import cut.the.crap.ui.content.share.ShareEditDialog
 import cut.the.crap.ui.content.share.shareMessage
@@ -52,10 +58,11 @@ private const val TAG = "ShareLinkEntry"
  * The desktop stand-in for Android's share sheet.
  *
  * A desktop has no share sheet and no `ACTION_SEND`, so a link cannot arrive from outside the way
- * it does on a phone — it has to be brought in. Three ways in, all ending at the same shared
+ * it does on a phone — it has to be brought in. Four ways in, all ending at the same shared
  * [ShareEditDialog], which is where the managing happens: drop a link anywhere on the window; use
  * Share → "Share a link…" (Ctrl+L), which pre-fills whatever URL the clipboard is holding, so the
- * usual path is copy the post's link in the browser and press one shortcut; or, failing both,
+ * usual path is copy the post's link in the browser and press one shortcut; press the same action's
+ * button in this window's own toolbar, for anyone who does not read menus; or, failing all three,
  * paste into the dialog's own Link field, which is an ordinary editable field.
  *
  * Note what is *not* here: `Sharer` stays unsupported on desktop. This is the inbound half, and
@@ -105,23 +112,17 @@ fun ShareLinkEntry(
             .fillMaxSize()
             .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget)
     ) {
-        content()
-
-        // Top-left, in the app bar's empty left side: the one corner no screen in the graph
-        // claims. Bottom-right was tried first and covered the Profile tab — this overlay spans
-        // the whole window, so it cannot ask the screen underneath what it has already put where.
-        //
-        // Duplicates Share → "Share a link…" (Ctrl+L) on purpose. That menu item is the same
-        // action and is the idiomatic desktop home for it, but a feature reachable only from a
-        // menu is one most people never find; this is the same thing, visible.
-        FilledTonalIconButton(
-            onClick = { state.openFromClipboard(clipboard) },
-            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-        ) {
-            Icon(
-                Icons.Default.ContentPaste,
-                contentDescription = stringResource(Res.string.share_desktop_paste_link),
-            )
+        // A row of its own above the graph, not a button floating on top of it. Two earlier
+        // attempts overlaid the window — bottom-right covered the Profile tab, top-left covered
+        // the back arrow that twelve screens put there — because an overlay spanning the whole
+        // window cannot ask the screen underneath what it has already placed where. A toolbar
+        // occupies real layout space instead, so it cannot collide with anything by construction,
+        // and a toolbar is what a desktop window is expected to have anyway.
+        Column(Modifier.fillMaxSize()) {
+            ShareToolbar(onPasteLink = { state.openFromClipboard(clipboard) })
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                content()
+            }
         }
 
         if (dragOver) {
@@ -161,6 +162,34 @@ fun ShareLinkEntry(
                 },
                 onCancel = { state.close() },
             )
+        }
+    }
+}
+
+/**
+ * The window's own toolbar: one visible way in for a link.
+ *
+ * Duplicates Share → "Share a link…" (Ctrl+L) on purpose. The menu item is the idiomatic desktop
+ * home for the action, but a feature reachable only from a menu is one most people never find.
+ */
+@Composable
+private fun ShareToolbar(onPasteLink: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onPasteLink) {
+                Icon(
+                    Icons.Default.ContentPaste,
+                    // The long form is the accessible description; the label beside it is short
+                    // enough to read as a button.
+                    contentDescription = stringResource(Res.string.share_desktop_paste_link),
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.share_desktop_paste_action))
+            }
         }
     }
 }
