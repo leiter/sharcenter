@@ -14,14 +14,18 @@ import cut.the.crap.shared.resources.share_edit_dialog_campaign_picker_empty
 import cut.the.crap.shared.resources.share_edit_dialog_campaign_picker_title
 import cut.the.crap.shared.resources.share_edit_dialog_cancel
 import cut.the.crap.shared.resources.share_edit_dialog_comment_label
+import cut.the.crap.shared.resources.share_edit_dialog_comment_on_x
 import cut.the.crap.shared.resources.share_edit_dialog_copy_text
 import cut.the.crap.shared.resources.share_edit_dialog_keywords_label
 import cut.the.crap.shared.resources.share_edit_dialog_link_label
 import cut.the.crap.shared.resources.share_edit_dialog_pick_campaign_text
+import cut.the.crap.shared.resources.share_edit_dialog_quote_on_x
 import cut.the.crap.shared.resources.share_edit_dialog_save
 import cut.the.crap.shared.resources.share_edit_dialog_save_as_post
 import cut.the.crap.shared.resources.share_edit_dialog_save_to_link
 import cut.the.crap.shared.resources.share_edit_dialog_title
+import cut.the.crap.shared.resources.share_extension_quote_ready
+import cut.the.crap.shared.resources.share_extension_reply_ready
 import cut.the.crap.shared.resources.share_extension_saved
 import cut.the.crap.tools.currentTimeMillis
 import kotlinx.coroutines.CancellationException
@@ -159,5 +163,9 @@ object ShareExtensionMirror {
         save = getString(Res.string.share_edit_dialog_save),
         cancel = getString(Res.string.share_edit_dialog_cancel),
         saved = getString(Res.string.share_extension_saved),
+        replyOnX = getString(Res.string.share_edit_dialog_comment_on_x),
+        quoteOnX = getString(Res.string.share_edit_dialog_quote_on_x),
+        replyReady = getString(Res.string.share_extension_reply_ready),
+        quoteReady = getString(Res.string.share_extension_quote_ready),
     )
 }

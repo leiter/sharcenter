@@ -55,6 +55,10 @@ data class ShareExtensionLabels(
     val save: String = "Save",
     val cancel: String = "Cancel",
     val saved: String = "Saved to ShareCenter",
+    val replyOnX: String = "Reply on X",
+    val quoteOnX: String = "Quote on X",
+    val replyReady: String = "Reply ready. Open ShareCenter to continue on X.",
+    val quoteReady: String = "Quote ready. Open ShareCenter to continue on X.",
 )
 
 @Serializable

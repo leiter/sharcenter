@@ -7,11 +7,9 @@ import cut.the.crap.platform.UrlOpener
  * Finishes a share: saves what the dialog collected, then hands the text to X if that is what the
  * user asked for.
  *
- * [SharedDraftSaver] deliberately stops at saving, because it was written for the iOS Share
- * Extension, which may not open another app. This adds the step the extension cannot have and the
- * app always can — so a platform with an interactive dialog has one call to make instead of
- * re-deriving the order of operations. Android keeps its own copy of this sequence for now; see
- * the lift commit for why converging it is a separate change.
+ * [SharedDraftSaver] deliberately stops at saving; this adds the hand-off. Android's share dialog,
+ * the desktop link entry and the iOS inbox drain all finish through here, so the order of
+ * operations exists once.
  *
  * No strings and no UI: the [SharedDraftOutcome] comes back for the caller to turn into whatever
  * its platform shows, exactly as [SharedDraftSaver] leaves it.

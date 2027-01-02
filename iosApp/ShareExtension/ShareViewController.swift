@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 ///   the comment goes — then write it all as one inbox entry, confirm, close.
 ///
 /// The app drains the inbox when it next becomes active and does the real save through the same
-/// pipeline as Android (`drainShareInbox()` → `SharedDraftSaver`). The setting, theme, texts and
+/// pipeline as Android (`drainShareInbox()` → `ShareCompleter`), opening X if the form asked. The setting, theme, texts and
 /// campaign data come from the snapshot the app keeps in the App Group (`ShareModels.swift`).
 ///
 /// `@objc(ShareViewController)` is load-bearing: Info.plist's `NSExtensionPrincipalClass` names the
@@ -27,6 +27,8 @@ class ShareViewController: UIViewController {
 
     /// How long the confirmation stays up — long enough to read, short enough not to be in the way.
     private let confirmationSeconds = 1.0
+    /// Longer when the message asks the user to do something next.
+    private let handOffSeconds = 2.5
 
     private let flow = ShareFlow()
     private let snapshot = Snapshot.load()
@@ -102,8 +104,8 @@ class ShareViewController: UIViewController {
     /// the share is dropped rather than crashing the sheet — and no confirmation is shown for it.
     private func save(_ entry: InboxEntry) {
         guard entry.write() else { return complete() }
-        flow.phase = .saved
-        complete(after: confirmationSeconds)
+        flow.phase = .saved(message: snapshot.labels.confirmation(for: entry.finish))
+        complete(after: entry.finish == .saveOnly ? confirmationSeconds : handOffSeconds)
     }
 
     private func complete(after seconds: Double = 0) {

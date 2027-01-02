@@ -6,7 +6,7 @@ final class ShareFlow: ObservableObject {
     enum Phase {
         case loading
         case form(url: String)
-        case saved
+        case saved(message: String)
     }
 
     @Published var phase: Phase = .loading
@@ -24,8 +24,8 @@ struct ShareRootView: View {
             Color.clear
         case .form(let url):
             ShareEditForm(snapshot: snapshot, initialUrl: url, onSave: onSave, onCancel: onCancel)
-        case .saved:
-            SavedConfirmation(text: snapshot.labels.saved)
+        case .saved(let message):
+            SavedConfirmation(text: message)
         }
     }
 }
@@ -70,8 +70,9 @@ struct CampaignPick {
 }
 
 /// The edit form — Android's `ShareEditDialog` as a native form: link, keywords, comment (typed
-/// or taken from a campaign), and where the comment goes. Android's "Reply on X" / "Quote on X"
-/// are absent because an extension may not open another app; "Copy text" stands in for them.
+/// or taken from a campaign), and where the comment goes. "Reply on X" / "Quote on X" save like the
+/// Save button and record the choice; an extension may not open another app, so ShareCenter opens X
+/// the next time it becomes active. "Copy text" is the way to post without that detour.
 struct ShareEditForm: View {
     let snapshot: Snapshot
     let onSave: (InboxEntry) -> Void
@@ -95,6 +96,11 @@ struct ShareEditForm: View {
 
     private var labels: Labels { snapshot.labels }
     private var trimmedComment: String { comment.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// As on Android: offered only for an actual post, enabled only once there is something to say.
+    private func postButton(_ title: String, _ finish: InboxEntry.Finish) -> some View {
+        Button(title) { save(finish) }.disabled(trimmedComment.isEmpty)
+    }
 
     var body: some View {
         NavigationView {
@@ -126,6 +132,12 @@ struct ShareEditForm: View {
                         }
                     }
                 }
+                if isPostLink(url) {
+                    Section {
+                        postButton(labels.replyOnX, .commentOnX)
+                        postButton(labels.quoteOnX, .quoteOnX)
+                    }
+                }
             }
             .navigationTitle(labels.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -134,7 +146,7 @@ struct ShareEditForm: View {
                     Button(labels.cancel, action: onCancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(labels.save, action: save)
+                    Button(labels.save) { save(.saveOnly) }
                         .disabled(url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -150,7 +162,7 @@ struct ShareEditForm: View {
         .navigationViewStyle(.stack)
     }
 
-    private func save() {
+    private func save(_ finish: InboxEntry.Finish) {
         let text = trimmedComment
         let picked = pick.flatMap { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == text ? $0 : nil }
         onSave(InboxEntry(
@@ -162,7 +174,8 @@ struct ShareEditForm: View {
             saveAsPost: saveAsPost,
             saveToLink: saveToLink,
             campaignId: text.isEmpty ? nil : picked?.campaignId,
-            countryCode: text.isEmpty ? nil : picked?.countryCode
+            countryCode: text.isEmpty ? nil : picked?.countryCode,
+            finish: finish
         ))
     }
 }

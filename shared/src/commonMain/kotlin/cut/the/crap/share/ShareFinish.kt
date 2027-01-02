@@ -1,5 +1,7 @@
 package cut.the.crap.share
 
+import kotlinx.serialization.Serializable
+
 /**
  * What to do once the shared link has been saved.
  *
@@ -8,10 +10,13 @@ package cut.the.crap.share
  * meant leaving X, saving, coming back, finding the post again — the round trip this removes.
  *
  * Kept beside [SharedDraftEntry] rather than in the UI package because both halves of the share
- * need it: the dialog produces it, and each platform's save path branches on it. It is
- * deliberately *not* a field of [SharedDraftEntry] — that type is a file format shared with
- * Swift, and a share extension cannot open another app, so the hand-off has no meaning there.
+ * need it: the dialog produces it, and each platform's save path branches on it.
+ *
+ * Also the value of [SharedDraftEntry.finish]: the iOS Share Extension cannot open X itself, so it
+ * records the choice and the app acts on it. The constant names are therefore part of that file
+ * format (`InboxEntry.Finish` in `ShareModels.swift`) — renaming one breaks the extension.
  */
+@Serializable
 enum class ShareFinish {
     SaveOnly,
     CommentOnX,

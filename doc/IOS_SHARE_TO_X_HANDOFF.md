@@ -9,6 +9,31 @@ Companion to
 [`IOS_IMPLEMENTATION_PLAN.md`](IOS_IMPLEMENTATION_PLAN.md) (overall iOS state) and
 [`CAMPAIGN_UX_REVIEW.md`](CAMPAIGN_UX_REVIEW.md) (why this feature exists).
 
+> **Status 2027-01-02: built on the Mac, verified in the Simulator, not yet on an iPhone.**
+> Option (3) in its inbox-field form (§2). §2 and §6 below are kept as the reasoning that led
+> there; where they describe the gap as open, this box supersedes them.
+>
+> - **`extensionContext.open` does not work from a share extension.** Called with the reply URL
+>   from `ShareEditForm` (iPhone 17 Simulator), it reported `false` and nothing opened. The Swift
+>   comment was right; only the device is untested.
+> - **What happens now:** the form offers "Reply on X" / "Quote on X" for a post link, enabled once
+>   there is text. It writes `InboxEntry.finish` and confirms with "Reply ready. Open ShareCenter to
+>   continue on X." When the app next becomes active, `drainShareInbox()` saves through
+>   `ShareCompleter` and X opens. So it is two gestures, not the single one "done" in §6 describes.
+> - **Several waiting shares:** `drainPlan` (`ShareDrain.kt`) saves everything first and hands only
+>   the newest reply/quote to X; older ones are saved with their text on the link.
+> - **Also needed, and missing from §6's four steps:** the button texts in `ShareExtensionSnapshot`
+>   / `ShareExtensionMirror`; `Labels` decoding that tolerates a snapshot written by the older app
+>   (otherwise the form silently turns off after an update); `IosUrlOpener` hopping to the main
+>   thread, since the drain runs off it.
+> - **Checked in the Simulator:** share from Safari → form → confirmation → app → Safari history
+>   shows `intent/tweet?in_reply_to=20&text=…` for a reply and `…&url=…/i/status/20` for a quote;
+>   with two waiting, only the newer opened and both links were saved with their text.
+> - **Still owed, on an iPhone signed in to X:** that the X app shows the composer with the text and
+>   the original post. Turn on "Edit links before saving" first and use a real post (§3).
+> - The App Group is registered and in both App Store profiles (`IOS_RELEASE_PREP.md`), so the
+>   blocker named in §6 no longer applies.
+
 ---
 
 ## The question this answers
@@ -83,8 +108,8 @@ URL; every platform already has a `UrlOpener` actual (`openURL` on iOS).
 | Way in | `ACTION_SEND` share sheet | Share Extension | drop / Ctrl+L / toolbar button |
 | Edit form | `ShareEditDialog` (commonMain) | `ShareEditForm` (native SwiftUI) | `ShareEditDialog` (commonMain) |
 | Campaign picker | shared `CampaignPostPickerBody` | reimplemented in Swift | shared |
-| Reply / Quote on X | yes | **no — "Copy text" instead** | yes |
-| Save path | `ShareCompleter` | `SharedDraftSaver` (no X hand-off) | `ShareCompleter` |
+| Reply / Quote on X | yes | yes, when the app is next opened (since 2027-01-02) | yes |
+| Save path | `ShareCompleter` | `ShareCompleter`, from the inbox drain | `ShareCompleter` |
 
 The extension is `iosApp/ShareExtension/` — `ShareViewController.swift` (host, theme, confirmation)
 and `ShareViews.swift` (`ShareEditForm`: link, keywords, comment, campaign pick, save

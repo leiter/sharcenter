@@ -79,6 +79,50 @@ struct Labels: Decodable {
     var save = "Save"
     var cancel = "Cancel"
     var saved = "Saved to ShareCenter"
+    var replyOnX = "Reply on X"
+    var quoteOnX = "Quote on X"
+    var replyReady = "Reply ready. Open ShareCenter to continue on X."
+    var quoteReady = "Quote ready. Open ShareCenter to continue on X."
+}
+
+extension Labels {
+    /// Every text is optional in the file. After an update the snapshot is still the old app's
+    /// until the app next runs; a text it lacks must not fail the whole snapshot, which would
+    /// silently turn the form off.
+    init(from decoder: Decoder) throws {
+        let texts = try decoder.singleValueContainer().decode([String: String].self)
+        func read(_ key: String, _ fallback: String) -> String { texts[key] ?? fallback }
+        let d = Labels()
+        title = read("title", d.title)
+        link = read("link", d.link)
+        keywords = read("keywords", d.keywords)
+        comment = read("comment", d.comment)
+        pickCampaignText = read("pickCampaignText", d.pickCampaignText)
+        saveAsPost = read("saveAsPost", d.saveAsPost)
+        saveToLink = read("saveToLink", d.saveToLink)
+        copyText = read("copyText", d.copyText)
+        pickerTitle = read("pickerTitle", d.pickerTitle)
+        pickerEmpty = read("pickerEmpty", d.pickerEmpty)
+        searchHint = read("searchHint", d.searchHint)
+        searchEmpty = read("searchEmpty", d.searchEmpty)
+        backToCountries = read("backToCountries", d.backToCountries)
+        save = read("save", d.save)
+        cancel = read("cancel", d.cancel)
+        saved = read("saved", d.saved)
+        replyOnX = read("replyOnX", d.replyOnX)
+        quoteOnX = read("quoteOnX", d.quoteOnX)
+        replyReady = read("replyReady", d.replyReady)
+        quoteReady = read("quoteReady", d.quoteReady)
+    }
+
+    /// What the confirmation says for an entry that finishes this way.
+    func confirmation(for finish: InboxEntry.Finish) -> String {
+        switch finish {
+        case .saveOnly: return saved
+        case .commentOnX: return replyReady
+        case .quoteOnX: return quoteReady
+        }
+    }
 }
 
 struct Country: Decodable, Identifiable {
@@ -106,6 +150,14 @@ struct Post: Decodable {
 // MARK: - Inbox entry (extension → app)
 
 struct InboxEntry: Encodable {
+    /// Kotlin's `ShareFinish`, by constant name. An extension cannot open X
+    /// (`extensionContext.open` reports false here), so the app does it when it drains the inbox.
+    enum Finish: String, Encodable {
+        case saveOnly = "SaveOnly"
+        case commentOnX = "CommentOnX"
+        case quoteOnX = "QuoteOnX"
+    }
+
     var url: String
     var keywords: [String] = []
     var comment: String? = nil
@@ -114,6 +166,7 @@ struct InboxEntry: Encodable {
     /// Set only when `comment` is a campaign post taken unchanged.
     var campaignId: String? = nil
     var countryCode: String? = nil
+    var finish = Finish.saveOnly
 
     /// Writes one file per share (`<uuid>.json`) into `<AppGroup>/inbox/`. One file per item avoids
     /// cross-process append races and is crash-safe; `.atomic` means the app never reads half a
@@ -127,6 +180,14 @@ struct InboxEntry: Encodable {
         let file = inbox.appendingPathComponent(UUID().uuidString + ".json")
         return (try? data.write(to: file, options: .atomic)) != nil
     }
+}
+
+/// Whether the link is a post on X — Kotlin's `tweetIdOrNull() != null`, same pattern.
+func isPostLink(_ link: String) -> Bool {
+    let link = link.trimmingCharacters(in: .whitespacesAndNewlines)
+    return link.range(of: "^[0-9]+$", options: .regularExpression) != nil
+        || link.range(of: "(x|twitter)\\.com/[^/\\s]+/status/[0-9]+",
+                      options: [.regularExpression, .caseInsensitive]) != nil
 }
 
 // MARK: - Search

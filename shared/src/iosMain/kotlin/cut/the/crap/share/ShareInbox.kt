@@ -14,7 +14,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.getString
@@ -30,12 +29,6 @@ import platform.Foundation.NSURL
 const val APP_GROUP_ID = "group.cut.the.crap.sharecenter"
 
 /**
- * One captured share awaiting processing: [id] is the inbox file name, [entry] what it holds —
- * null when the file could not be read, so the drain can drop it instead of retrying it forever.
- */
-data class PendingShare(val id: String, val entry: SharedDraftEntry?)
-
-/**
  * The app-side of the iOS Share Extension hand-off. The extension (a separate process) writes each
  * share as one file under `<AppGroup>/inbox/`; this reads and clears that inbox. One file per share
  * (rather than a shared list) sidesteps cross-process append races and is crash-safe.
@@ -44,12 +37,11 @@ data class PendingShare(val id: String, val entry: SharedDraftEntry?)
  * collected), and the bare-URL `<uuid>.txt` that extensions up to build 5 wrote.
  *
  * The actual save is not done here — see [drainShareInbox], which hands each entry to
- * [SharedDraftSaver], the same pipeline as Android's share dialog.
+ * [ShareCompleter], the same pipeline as Android's share dialog.
  */
 object ShareInbox {
 
     private val fs: FileSystem get() = FileSystem.SYSTEM
-    private val json = Json { ignoreUnknownKeys = true }
 
     /** The App Group container's path, or null when the entitlement is not provisioned. */
     fun containerPath(): String? =
@@ -87,7 +79,7 @@ object ShareInbox {
         val text = fs.read(path) { readUtf8() }.trim()
         when {
             text.isEmpty() -> null
-            path.name.endsWith(".json") -> json.decodeFromString<SharedDraftEntry>(text)
+            path.name.endsWith(".json") -> shareInboxJson.decodeFromString<SharedDraftEntry>(text)
             else -> SharedDraftEntry(url = text)
         }
     } catch (e: Exception) {
@@ -113,7 +105,8 @@ private val drainScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 private val drainMutex = Mutex()
 
 /**
- * Drains the Share-Extension inbox through [SharedDraftSaver], then lets the extension's snapshot
+ * Drains the Share-Extension inbox through [ShareCompleter] in the order [drainPlan] gives — which
+ * also opens X for a reply or quote chosen in the extension's form — then lets the extension's snapshot
  * refresh its campaigns if they are stale ([ShareExtensionMirror.refreshCampaignsIfStale]).
  * Exported to Swift — called from `iOSApp` whenever the scene becomes active.
  *
@@ -129,14 +122,14 @@ fun drainShareInbox() {
     drainScope.launch {
         drainMutex.withLock {
             val koin = KoinPlatform.getKoinOrNull() ?: return@withLock
-            val saver = koin.get<SharedDraftSaver>()
+            val completer = koin.get<ShareCompleter>()
             val notifier = koin.get<Notifier>()
 
-            for (item in ShareInbox.pending()) {
+            for ((item, then) in drainPlan(ShareInbox.pending())) {
                 val entry = item.entry
                 if (entry != null) {
                     try {
-                        val outcome = saver.save(entry)
+                        val outcome = completer.complete(entry, then)
                         if (outcome is SharedDraftOutcome.HandleSaved) {
                             val result = outcome.result
                             notifier.show(

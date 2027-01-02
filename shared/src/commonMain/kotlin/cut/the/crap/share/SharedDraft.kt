@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * One share as the iOS Share Extension hands it over: the link plus whatever its edit form
- * collected. The same fields Android's `ShareDraft` carries, minus the X hand-off, which a share
- * extension cannot do (it may not open another app).
+ * collected, including what to do on X once it is saved ([finish]) — the extension may not open
+ * another app, so the app does that part when it drains the inbox ([drainPlan]).
  *
  * This is a **file format shared with Swift**: the extension writes it as `<uuid>.json` into the
  * App Group inbox (`iosApp/ShareExtension/ShareModels.swift`, `InboxEntry`). Field names are the
@@ -27,6 +27,11 @@ data class SharedDraftEntry(
     /** Set only when [comment] is a campaign post taken unchanged, so the picker learns from it. */
     val campaignId: String? = null,
     val countryCode: String? = null,
+    /**
+     * The X action chosen in the extension's form. Only the inbox drain reads it: a dialog running
+     * inside the app passes its [ShareFinish] to [ShareCompleter] directly and leaves this alone.
+     */
+    val finish: ShareFinish = ShareFinish.SaveOnly,
 )
 
 /**
