@@ -94,6 +94,35 @@ Needs a Mac/Xcode; the Kotlin side is compile-verified but the Swift/Xcode side 
   - `onValueChange = { /* TODO: Add description edit action */ }`
   - The UI exists, needs to dispatch an action to update the description field in state
 
+### Ideas — noted 2027-01-02, not yet specified
+
+- [ ] **Import a Jami key pair** as the ShareCenter identity, so someone with a Jami account does not
+  need a second one.
+  - Today an identity is an Ed25519 key pair made from a 32-byte seed (`IDENTITY_SPEC.md`); import
+    takes ShareCenter's own identity file only (§6.4).
+  - Check first: Jami accounts are, as far as we know, **RSA** keys with X.509 certificates, in an
+    account archive that may be password-protected. If so the key cannot simply become our seed.
+    Ways round it: the server accepts a second key type, or the Jami key signs a one-time statement
+    that links it to a ShareCenter identity. `../jami-kmp` is the place to look.
+  - **Decided 2027-01-02: link the two identities**, do not import the key itself — losing it in one
+    app would compromise it in the other. So: the Jami key signs a statement naming the ShareCenter
+    identity, and the other way round.
+
+- [ ] **Automatic campaign text roller** — offer the same message in different words each time, with
+  a different focus and the current state of things, so posts do not all read alike.
+  - Exists already: several posts per country with a variant label, and `kind='target'` campaigns
+    get a per-user rotated order (`CAMPAIGN_SCHEMA_SPEC.md`). The share picker sorts countries by
+    use, but nothing picks a *text* in turn.
+  - Possible steps: (1) roll through the existing variants, skipping ones this user has posted;
+    (2) tag texts with a focus and a valid-until date, so outdated ones drop out; (3) generate new
+    variants from current developments.
+  - **Direction 2027-01-02:** a cron job on the main system checks when a campaign was last updated;
+    if an update is due it starts a Claude Code run that follows a written concept (what to change
+    and how).
+  - **Concept: [`CAMPAIGN_TEXT_ROLLER.md`](CAMPAIGN_TEXT_ROLLER.md)** — opt-in per campaign, the
+    campaign holder approves. Writing rules and overview: `campaign-roller/`. Next: its "Order", on
+    the Linux machine.
+
 ### Links Screen Keyword Dialog
 - [ ] **Parse keywords from description** - `LinksScreen.kt:238`
   - `selectedItems = emptySet(), // TODO: Parse from currentEditingLink.description`
